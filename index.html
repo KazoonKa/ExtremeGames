@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXTREME GAMES — Instant Browser Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Chakra Petch"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            crimson: {
+              400: '#ff4d5e',
+              500: '#ff1f38',
+              600: '#e11128',
+              700: '#b3091d',
+              950: '#2d0409',
+            },
+            obsidian: {
+              950: '#07070a',
+              900: '#0d0d12',
+              850: '#13131b',
+              800: '#1a1a24',
+              700: '#262635',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #262635 #07070a;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #07070a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262635;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #ff1f38;
+    }
+
+    /* subtle arcade dot matrix + top red ambient glow */
+    body {
+      background-color: #07070a;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 31, 56, 0.16), transparent 70%),
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px;
+    }
+
+    /* angled esports cut corner */
+    .cut-corner {
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    }
+
+    /* button diagonal shine sweep */
+    .btn-shine {
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-shine::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -75%;
+      width: 50%;
+      height: 200%;
+      background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.28), transparent);
+      transform: rotate(25deg);
+      transition: left 0.55s ease;
+      pointer-events: none;
+    }
+    .btn-shine:hover::after {
+      left: 135%;
+    }
+
+    /* card hover lift & crimson glow */
+    .game-card {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-5px);
+      border-color: rgba(255, 31, 56, 0.75);
+      box-shadow: 0 14px 34px -10px rgba(255, 31, 56, 0.32), 0 0 0 1px rgba(255, 31, 56, 0.25);
+    }
+    .game-card:hover .thumb-img {
+      transform: scale(1.08);
+    }
+    .game-card:hover .play-overlay {
+      opacity: 1;
+    }
+    .game-card:hover .play-pill {
+      transform: translateY(0) scale(1);
+    }
+
+    /* hero diagonal speed lines */
+    .hero-stripes {
+      background-image: repeating-linear-gradient(
+        -55deg,
+        rgba(255, 255, 255, 0.04) 0px,
+        rgba(255, 255, 255, 0.04) 2px,
+        transparent 2px,
+        transparent 14px
+      );
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .modal-animate {
+      animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="text-zinc-100 font-sans antialiased min-h-screen flex flex-col selection:bg-crimson-500 selection:text-white">
+
+  <!-- top navbar -->
+  <header class="sticky top-0 z-40 bg-obsidian-900/85 backdrop-blur-xl border-b border-white/[0.07] px-4 lg:px-7 h-16 flex items-center justify-between gap-4">
+    <!-- brand & sidebar toggle -->
+    <div class="flex items-center gap-3">
+      <button id="sidebar-toggle" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-obsidian-800 border border-transparent hover:border-white/10 transition lg:hidden" aria-label="Toggle Menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+
+      <a href="#" id="logo-reset" class="flex items-center gap-3 group">
+        <div class="w-10 h-10 cut-corner bg-gradient-to-br from-crimson-400 via-crimson-500 to-crimson-700 flex items-center justify-center shadow-[0_0_20px_rgba(255,31,56,0.45)] group-hover:scale-105 transition">
+          <svg class="w-5 h-5 text-white drop-shadow" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+          </svg>
+        </div>
+        <div class="flex flex-col leading-none">
+          <span class="font-display italic font-bold text-xl sm:text-2xl tracking-wider text-white">
+            EXTREME<span class="text-crimson-500">GAMES</span>
+          </span>
+          <span class="font-mono text-[10px] tracking-[0.22em] text-zinc-500 uppercase mt-0.5 hidden sm:block">
+            ARCADE PORTAL
+          </span>
+        </div>
+      </a>
+    </div>
+
+    <!-- search bar -->
+    <div class="flex-1 max-w-lg hidden sm:block">
+      <div class="relative group">
+        <svg class="w-4 h-4 text-zinc-500 group-focus-within:text-crimson-400 absolute left-3.5 top-1/2 -translate-y-1/2 transition pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+        </svg>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Search games, tags, genres..."
+          class="w-full bg-obsidian-950/90 border border-white/10 focus:border-crimson-500 focus:shadow-[0_0_0_3px_rgba(255,31,56,0.15)] rounded-xl py-2 pl-10 pr-4 text-sm text-white placeholder-zinc-500 outline-none transition"
+        />
+      </div>
+    </div>
+
+    <!-- right actions: language switcher, publish, about -->
+    <div class="flex items-center gap-2 sm:gap-2.5">
+      <!-- language toggle -->
+      <div class="flex items-center bg-obsidian-950 border border-white/10 rounded-xl p-1 font-mono text-xs font-bold">
+        <button id="lang-en" class="px-2.5 py-1 rounded-lg bg-crimson-500 text-white shadow-sm transition">EN</button>
+        <button id="lang-id" class="px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition">ID</button>
+      </div>
+
+      <!-- publish button (google forms) -->
+      <a
+        href="https://forms.gle/Cmh36egphX2sdNABA"
+        target="_blank"
+        rel="noopener noreferrer"
+        id="publish-btn"
+        class="btn-shine inline-flex items-center gap-1.5 bg-gradient-to-r from-crimson-500 to-crimson-600 hover:from-crimson-400 hover:to-crimson-500 text-white font-display uppercase tracking-wider text-xs sm:text-sm font-bold px-4 py-2 rounded-xl shadow-[0_4px_18px_rgba(255,31,56,0.35)] border border-crimson-400/30 transition"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span id="publish-label">Publish</span>
+      </a>
+
+      <!-- about button -->
+      <button
+        id="about-btn"
+        class="inline-flex items-center gap-1.5 bg-obsidian-800/90 hover:bg-obsidian-700 border border-white/10 hover:border-crimson-500/40 text-zinc-200 font-display uppercase tracking-wider text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl transition"
+      >
+        <svg class="w-4 h-4 text-crimson-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 20a8 8 0 100-16 8 8 0 000 16z" />
+        </svg>
+        <span id="about-label">About</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- mobile search bar -->
+  <div class="sm:hidden bg-obsidian-900/90 border-b border-white/[0.07] px-4 py-2.5">
+    <input
+      type="text"
+      id="search-input-mobile"
+      placeholder="Search games..."
+      class="w-full bg-obsidian-950 border border-white/10 focus:border-crimson-500 rounded-xl py-2 px-4 text-sm text-white placeholder-zinc-500 outline-none"
+    />
+  </div>
+
+  <!-- main layout -->
+  <div class="flex-1 flex">
+    <!-- left genre sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 top-16 z-30 w-60 bg-obsidian-900/95 lg:bg-obsidian-900/60 backdrop-blur-xl border-r border-white/[0.07] transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between p-3.5 overflow-y-auto">
+      <div>
+        <div class="flex items-center gap-2 px-3 py-2 mb-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-crimson-500 animate-pulse"></span>
+          <span id="sidebar-heading" class="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+            Categories
+          </span>
+        </div>
+        <nav id="genre-list" class="space-y-1">
+          <!-- genres populated dynamically -->
+        </nav>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-white/[0.07] px-3 space-y-1">
+        <p class="font-display italic font-bold text-sm tracking-wide text-zinc-300">
+          EXTREME<span class="text-crimson-500">GAMES</span>
+        </p>
+        <p id="sidebar-footer-note" class="text-xs text-zinc-500">Instant browser gaming.</p>
+      </div>
+    </aside>
+
+    <!-- sidebar backdrop for mobile -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-xs z-20 hidden lg:hidden"></div>
+
+    <!-- content area -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1620px] mx-auto w-full">
+
+      <!-- embedded game player view (hidden until a game is launched) -->
+      <section id="player-section" class="hidden mb-9">
+        <div class="bg-obsidian-900/95 border border-crimson-500/30 rounded-2xl overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.75)]">
+          <!-- player top bar -->
+          <div class="flex items-center justify-between px-4 py-3 bg-obsidian-850 border-b border-white/[0.08]">
+            <div class="flex items-center gap-3 min-w-0">
+              <button id="close-player-btn" class="inline-flex items-center gap-1.5 font-display uppercase tracking-wider text-xs font-bold bg-obsidian-800 hover:bg-crimson-500 text-zinc-200 hover:text-white border border-white/10 px-3 py-1.5 rounded-lg transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span id="back-label">Back</span>
+              </button>
+              <div class="h-4 w-px bg-white/10"></div>
+              <h2 id="player-title" class="font-display text-lg sm:text-xl font-bold tracking-wide text-white truncate">Game Title</h2>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <a id="open-newtab-btn" href="#" target="_blank" rel="noopener noreferrer" class="p-2 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 border border-white/10 text-zinc-300 hover:text-white transition" title="Open in new tab">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7m0-7L10 14M5 5v14h14v-7" />
+                </svg>
+              </a>
+              <button id="fullscreen-btn" class="btn-shine inline-flex items-center gap-1.5 bg-crimson-500 hover:bg-crimson-400 text-white font-display uppercase tracking-wider text-xs font-bold px-3.5 py-1.5 rounded-lg shadow-[0_0_15px_rgba(255,31,56,0.4)] transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+                </svg>
+                <span id="fullscreen-label">Fullscreen</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 16:9 game iframe -->
+          <div id="iframe-wrapper" class="relative w-full aspect-video bg-black">
+            <iframe id="game-iframe" src="" class="w-full h-full border-0" allowfullscreen allow="autoplay; fullscreen; gamepad"></iframe>
+          </div>
+
+          <!-- game metadata details bar -->
+          <div class="p-5 sm:p-6 bg-obsidian-900 flex flex-col md:flex-row md:items-start justify-between gap-6 border-t border-white/[0.06]">
+            <div class="space-y-3 max-w-3xl">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="player-genre" class="font-display text-xs font-bold uppercase tracking-wider bg-crimson-500/15 text-crimson-400 border border-crimson-500/35 px-2.5 py-0.5 rounded-md">Genre</span>
+                <div id="player-tags" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <p id="player-description" class="text-sm text-zinc-300 leading-relaxed"></p>
+            </div>
+
+            <!-- creator & version box (hidden in indonesian mode) -->
+            <div id="player-meta-box" class="bg-obsidian-950/90 border border-white/10 rounded-xl p-4 min-w-[220px] space-y-2.5 text-xs">
+              <div id="meta-creator-row" class="flex justify-between items-center gap-4">
+                <span class="font-mono uppercase text-[11px] text-zinc-500">Creator</span>
+                <span id="player-creator" class="text-zinc-100 font-bold text-right">—</span>
+              </div>
+              <div id="meta-version-row" class="flex justify-between items-center gap-4 pt-2 border-t border-white/[0.06]">
+                <span class="font-mono uppercase text-[11px] text-zinc-500">Version</span>
+                <span id="player-version" class="text-crimson-400 font-mono font-bold text-right">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- hero banner -->
+      <section id="hero-banner" class="relative rounded-2xl overflow-hidden bg-gradient-to-br from-crimson-700 via-crimson-950 to-obsidian-900 border border-crimson-500/30 p-6 sm:p-8 mb-8 shadow-[0_15px_45px_rgba(225,17,40,0.18)]">
+        <div class="hero-stripes absolute inset-0 pointer-events-none"></div>
+        <div class="absolute -right-12 -top-12 w-64 h-64 rounded-full bg-crimson-500/20 blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+          <div class="space-y-2">
+            <div class="inline-flex items-center gap-2 bg-black/45 border border-crimson-400/30 px-3 py-1 rounded-full">
+              <span class="w-2 h-2 rounded-full bg-crimson-400 animate-ping"></span>
+              <span id="hero-badge" class="font-mono text-[11px] font-bold uppercase tracking-widest text-crimson-200">
+                Play Instantly
+              </span>
+            </div>
+            <h1 id="hero-title" class="font-display italic text-3xl sm:text-4xl font-bold text-white tracking-wide uppercase drop-shadow">
+              Welcome to Extreme Games
+            </h1>
+            <p id="hero-subtitle" class="text-sm sm:text-base text-zinc-200/90 max-w-xl">
+              Hand-picked browser games ready to play with zero downloads.
+            </p>
+          </div>
+
+          <div class="cut-corner bg-obsidian-950/90 border border-crimson-500/40 px-5 py-3 text-right shrink-0 shadow-lg">
+            <div class="font-mono text-[10px] uppercase tracking-widest text-zinc-400">LIBRARY</div>
+            <div id="game-count-badge" class="font-display text-lg font-bold text-crimson-400">0 Games Available</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- section header & active tag filter -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-2 h-6 bg-gradient-to-b from-crimson-400 to-crimson-700 rounded-sm skew-x-[-14deg]"></div>
+          <h2 id="grid-heading" class="font-display uppercase tracking-wider text-xl sm:text-2xl font-bold text-white">All Games</h2>
+        </div>
+
+        <button id="clear-filters-btn" class="hidden font-mono text-xs font-bold text-crimson-400 hover:text-crimson-300 bg-crimson-500/10 border border-crimson-500/30 px-3 py-1 rounded-lg transition">
+          Clear filters
+        </button>
+      </div>
+
+      <!-- status / loading / empty state -->
+      <div id="status-box" class="hidden bg-obsidian-900/80 border border-white/10 rounded-2xl p-12 text-center space-y-2">
+        <p id="status-title" class="font-display text-lg font-bold uppercase tracking-wide text-zinc-200">Loading games...</p>
+        <p id="status-desc" class="text-xs text-zinc-500 max-w-md mx-auto"></p>
+      </div>
+
+      <!-- 16:9 games grid -->
+      <div id="games-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5">
+        <!-- cards rendered here -->
+      </div>
+    </main>
+  </div>
+
+  <!-- about modal -->
+  <div id="about-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="modal-animate bg-obsidian-900 border border-crimson-500/35 rounded-2xl max-w-md w-full p-6 shadow-[0_25px_70px_rgba(0,0,0,0.85)] space-y-5 relative">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 cut-corner bg-gradient-to-br from-crimson-400 to-crimson-700 flex items-center justify-center shadow-[0_0_15px_rgba(255,31,56,0.4)]">
+            <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+            </svg>
+          </div>
+          <h3 id="modal-about-title" class="font-display uppercase tracking-wide text-xl font-bold text-white">About Extreme Games</h3>
+        </div>
+        <button id="close-about-btn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-obsidian-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="bg-obsidian-950/90 border border-white/10 rounded-xl p-4 space-y-3 text-sm">
+        <div class="flex items-center gap-3 text-white font-bold">
+          <span class="w-2 h-2 rotate-45 bg-crimson-500 shrink-0"></span>
+          <span>Website by KazoonKa</span>
+        </div>
+        <div class="flex items-center gap-3 text-zinc-300 font-semibold">
+          <span class="w-2 h-2 rotate-45 bg-crimson-500 shrink-0"></span>
+          <span>Curated by (mostly) the 7E development team</span>
+        </div>
+      </div>
+
+      <p id="modal-about-desc" class="text-xs text-zinc-400 leading-relaxed">
+        Want to submit your own web game to Extreme Games? Click the Publish button in the top bar to send your game link and metadata.
+      </p>
+
+      <div class="flex justify-end gap-2.5 pt-1">
+        <a href="https://forms.gle/Cmh36egphX2sdNABA" target="_blank" rel="noopener noreferrer" class="btn-shine bg-crimson-500 hover:bg-crimson-400 text-white font-display uppercase tracking-wider text-xs font-bold px-4 py-2 rounded-xl shadow-[0_4px_15px_rgba(255,31,56,0.35)] transition">
+          Publish a Game
+        </a>
+        <button id="close-about-footer-btn" class="bg-obsidian-800 hover:bg-obsidian-700 border border-white/10 text-zinc-200 font-display uppercase tracking-wider text-xs font-bold px-4 py-2 rounded-xl transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ui translation dictionary
+    const i18n = {
+      en: {
+        searchPlaceholder: "Search games, tags, genres...",
+        publish: "Publish",
+        about: "About",
+        categories: "Categories",
+        allGames: "All Games",
+        heroBadge: "Play Instantly",
+        heroTitle: "Welcome to Extreme Games",
+        heroSubtitle: "Hand-picked browser games ready to play with zero downloads.",
+        gamesAvailable: (n) => `${n} ${n === 1 ? 'Game' : 'Games'} Ready`,
+        playNow: "PLAY NOW",
+        back: "Back",
+        fullscreen: "Fullscreen",
+        clearFilters: "Clear filters",
+        loadingTitle: "Loading games...",
+        loadingDesc: "Scanning games.json and loading game folders.",
+        emptyTitle: "No games found",
+        emptyDesc: "Try another search keyword, genre, or check your games.json file.",
+        sidebarNote: "Instant browser gaming.",
+        aboutTitle: "About Extreme Games",
+        aboutDesc: "Want to submit your own web game to Extreme Games? Click the Publish button in the top bar to send your game link and metadata."
+      },
+      id: {
+        searchPlaceholder: "Cari game, tag, genre...",
+        publish: "Publikasikan",
+        about: "Tentang",
+        categories: "Kategori",
+        allGames: "Semua Game",
+        heroBadge: "Main Langsung",
+        heroTitle: "Selamat Datang di Extreme Games",
+        heroSubtitle: "Koleksi game browser pilihan yang siap dimainkan tanpa unduhan.",
+        gamesAvailable: (n) => `${n} Game Siap Main`,
+        playNow: "MAIN SEKARANG",
+        back: "Kembali",
+        fullscreen: "Layar Penuh",
+        clearFilters: "Hapus filter",
+        loadingTitle: "Memuat game...",
+        loadingDesc: "Memeriksa games.json dan folder game.",
+        emptyTitle: "Game tidak ditemukan",
+        emptyDesc: "Coba kata kunci atau genre lain, atau periksa file games.json.",
+        sidebarNote: "Main game langsung di browser.",
+        aboutTitle: "Tentang Extreme Games",
+        aboutDesc: "Ingin mengirimkan game web buatanmu ke Extreme Games? Klik tombol Publikasikan di bagian atas untuk mengirim tautan dan data gamemu."
+      }
+    };
+
+    // app state
+    let currentLang = 'en';
+    let allGames = [];
+    let selectedGenre = 'ALL';
+    let selectedTag = null;
+    let searchQuery = '';
+    let activeGame = null;
+
+    // fallback placeholder thumbnail (16:9 svg data uri) if thumbnail.png is missing
+    const fallbackThumbnail = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#13131b"/>
+            <stop offset="100%" stop-color="#450a0a"/>
+          </linearGradient>
+        </defs>
+        <rect width="640" height="360" fill="url(#g)"/>
+        <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#ff1f38" font-family="sans-serif" font-weight="900" font-size="28" letter-spacing="3">EXTREME GAMES</text>
+      </svg>
+    `);
+
+    // normalize game fields safely between english and indonesian json files
+    function getLocalizedGameData(game) {
+      const en = game.en || {};
+      const id = game.id || {};
+
+      if (currentLang === 'id') {
+        // indonesian mode: ignores version and creator completely, and safely falls back if any field is omitted
+        return {
+          name: id.name || en.name || game.slug,
+          description: id.description || en.description || "Tidak ada deskripsi.",
+          genre: id.genre || en.genre || "Lainnya",
+          tags: Array.isArray(id.tags) ? id.tags : (Array.isArray(en.tags) ? en.tags : []),
+          creator: null,
+          version: null
+        };
+      }
+
+      return {
+        name: en.name || id.name || game.slug,
+        description: en.description || id.description || "No description provided.",
+        genre: en.genre || id.genre || "Other",
+        tags: Array.isArray(en.tags) ? en.tags : (Array.isArray(id.tags) ? id.tags : []),
+        creator: en.creator || null,
+        version: en.version || null
+      };
+    }
+
+    // fetch games.json and load metadata for each folder in games/(game name)/
+    async function loadGamesRegistry() {
+      showStatus(i18n[currentLang].loadingTitle, i18n[currentLang].loadingDesc);
+
+      try {
+        const res = await fetch('games.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Could not load games.json');
+        const slugs = await res.json();
+
+        if (!Array.isArray(slugs) || slugs.length === 0) {
+          allGames = [];
+          renderAll();
+          return;
+        }
+
+        const loaded = await Promise.all(
+          slugs.map(async (slug) => {
+            const basePath = `games/${encodeURIComponent(slug)}`;
+            const [enData, idData] = await Promise.all([
+              fetch(`${basePath}/info_en.json`, { cache: 'no-store' })
+                .then(r => (r.ok ? r.json() : null))
+                .catch(() => null),
+              fetch(`${basePath}/info_id.json`, { cache: 'no-store' })
+                .then(r => (r.ok ? r.json() : null))
+                .catch(() => null)
+            ]);
+
+            return {
+              slug,
+              gameUrl: `${basePath}/index.html`,
+              thumbnailUrl: `${basePath}/thumbnail.png`,
+              en: enData,
+              id: idData
+            };
+          })
+        );
+
+        allGames = loaded;
+        renderAll();
+      } catch (err) {
+        console.warn('Registry load note:', err);
+        allGames = [];
+        renderAll();
+      }
+    }
+
+    function showStatus(title, desc) {
+      const box = document.getElementById('status-box');
+      document.getElementById('status-title').textContent = title;
+      document.getElementById('status-desc').textContent = desc;
+      box.classList.remove('hidden');
+    }
+
+    function hideStatus() {
+      document.getElementById('status-box').classList.add('hidden');
+    }
+
+    // render genres sidebar
+    function renderGenres() {
+      const genreList = document.getElementById('genre-list');
+      const genreCounts = new Map();
+
+      allGames.forEach((game) => {
+        const data = getLocalizedGameData(game);
+        const g = (data.genre || 'Other').trim();
+        genreCounts.set(g, (genreCounts.get(g) || 0) + 1);
+      });
+
+      const items = [
+        { key: 'ALL', label: i18n[currentLang].allGames, count: allGames.length },
+        ...Array.from(genreCounts.entries()).map(([g, count]) => ({
+          key: g,
+          label: g,
+          count
+        }))
+      ];
+
+      genreList.innerHTML = items.map((item) => {
+        const active = selectedGenre === item.key;
+        return `
+          <button
+            data-genre="${escapeHtml(item.key)}"
+            class="genre-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+              active
+                ? 'bg-gradient-to-r from-crimson-500 to-crimson-600 text-white shadow-[0_4px_16px_rgba(255,31,56,0.3)]'
+                : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
+            }"
+          >
+            <span class="font-display uppercase tracking-wider truncate">${escapeHtml(item.label)}</span>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded-md ${
+              active ? 'bg-black/30 text-white' : 'bg-obsidian-950 text-zinc-500 border border-white/[0.06]'
+            }">${item.count}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.genre-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedGenre = btn.getAttribute('data-genre');
+          closeMobileSidebar();
+          renderAll();
+        });
+      });
+    }
+
+    // render game cards grid
+    function renderGamesGrid() {
+      const grid = document.getElementById('games-grid');
+      const q = searchQuery.trim().toLowerCase();
+
+      const filtered = allGames.filter((game) => {
+        const data = getLocalizedGameData(game);
+        const matchesGenre = selectedGenre === 'ALL' || data.genre.toLowerCase() === selectedGenre.toLowerCase();
+        const matchesTag = !selectedTag || data.tags.some(t => t.toLowerCase() === selectedTag.toLowerCase());
+        const matchesSearch = !q ||
+          data.name.toLowerCase().includes(q) ||
+          data.description.toLowerCase().includes(q) ||
+          data.genre.toLowerCase().includes(q) ||
+          data.tags.some(t => t.toLowerCase().includes(q));
+
+        return matchesGenre && matchesTag && matchesSearch;
+      });
+
+      document.getElementById('game-count-badge').textContent = i18n[currentLang].gamesAvailable(allGames.length);
+
+      // update section heading
+      const heading = document.getElementById('grid-heading');
+      if (selectedTag) {
+        heading.textContent = `#${selectedTag}`;
+      } else if (selectedGenre !== 'ALL') {
+        heading.textContent = selectedGenre;
+      } else {
+        heading.textContent = i18n[currentLang].allGames;
+      }
+
+      // show or hide clear filter button
+      const clearBtn = document.getElementById('clear-filters-btn');
+      if (selectedGenre !== 'ALL' || selectedTag || q) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.textContent = i18n[currentLang].clearFilters;
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        showStatus(i18n[currentLang].emptyTitle, i18n[currentLang].emptyDesc);
+        return;
+      }
+
+      hideStatus();
+
+      grid.innerHTML = filtered.map((game) => {
+        const data = getLocalizedGameData(game);
+        const visibleTags = data.tags.slice(0, 3);
+
+        return `
+          <article
+            data-slug="${escapeHtml(game.slug)}"
+            class="game-card group cursor-pointer bg-obsidian-900/90 border border-white/[0.08] rounded-2xl overflow-hidden flex flex-col"
+          >
+            <!-- 16:9 thumbnail container -->
+            <div class="relative aspect-video bg-obsidian-950 overflow-hidden">
+              <img
+                src="${escapeHtml(game.thumbnailUrl)}"
+                alt="${escapeHtml(data.name)}"
+                onerror="this.onerror=null;this.src='${fallbackThumbnail}';"
+                class="thumb-img w-full h-full object-cover transition-transform duration-300 ease-out"
+                loading="lazy"
+              />
+              <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-obsidian-900 to-transparent opacity-80 pointer-events-none"></div>
+
+              <div class="play-overlay opacity-0 transition-opacity duration-200 absolute inset-0 bg-black/55 backdrop-blur-[2px] flex items-center justify-center">
+                <div class="play-pill translate-y-2 scale-95 transition-transform duration-200 inline-flex items-center gap-2 bg-crimson-500 text-white font-display font-bold uppercase tracking-wider text-xs px-4 py-2.5 rounded-full shadow-[0_0_24px_rgba(255,31,56,0.75)]">
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                  </svg>
+                  <span>${i18n[currentLang].playNow}</span>
+                </div>
+              </div>
+
+              <span class="absolute top-2.5 left-2.5 font-display text-[11px] font-bold uppercase tracking-wider bg-obsidian-950/85 backdrop-blur-md text-crimson-400 border border-crimson-500/35 px-2.5 py-0.5 rounded-md">
+                ${escapeHtml(data.genre)}
+              </span>
+            </div>
+
+            <!-- card info -->
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <h3 class="font-display text-lg font-bold tracking-wide text-white group-hover:text-crimson-400 transition line-clamp-1">
+                  ${escapeHtml(data.name)}
+                </h3>
+                <p class="text-xs text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                  ${escapeHtml(data.description)}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${visibleTags.map(tag => `
+                  <span class="font-mono text-[10px] font-medium bg-obsidian-950 text-zinc-400 border border-white/[0.07] px-2 py-0.5 rounded-md">
+                    #${escapeHtml(tag)}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.game-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          const slug = card.getAttribute('data-slug');
+          const game = allGames.find(g => g.slug === slug);
+          if (game) openGamePlayer(game);
+        });
+      });
+    }
+
+    // launch selected game in embedded 16:9 player
+    function openGamePlayer(game) {
+      activeGame = game;
+      const section = document.getElementById('player-section');
+      const iframe = document.getElementById('game-iframe');
+      const newTabBtn = document.getElementById('open-newtab-btn');
+
+      iframe.src = game.gameUrl;
+      newTabBtn.href = game.gameUrl;
+      section.classList.remove('hidden');
+
+      updatePlayerMetadata();
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function updatePlayerMetadata() {
+      if (!activeGame) return;
+      const data = getLocalizedGameData(activeGame);
+
+      document.getElementById('player-title').textContent = data.name;
+      document.getElementById('player-genre').textContent = data.genre;
+      document.getElementById('player-description').textContent = data.description;
+
+      const tagsEl = document.getElementById('player-tags');
+      tagsEl.innerHTML = data.tags.map(tag => `
+        <button data-tag="${escapeHtml(tag)}" class="player-tag-btn font-mono text-xs font-medium bg-obsidian-950 hover:bg-crimson-500/20 text-zinc-300 hover:text-crimson-400 border border-white/10 hover:border-crimson-500/40 px-2.5 py-0.5 rounded-md transition">
+          #${escapeHtml(tag)}
+        </button>
+      `).join('');
+
+      document.querySelectorAll('.player-tag-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedTag = btn.getAttribute('data-tag');
+          renderAll();
+          document.getElementById('games-grid').scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+
+      // creator & version box: only shown in english when data exists, hidden in indonesian mode
+      const metaBox = document.getElementById('player-meta-box');
+      const creatorRow = document.getElementById('meta-creator-row');
+      const versionRow = document.getElementById('meta-version-row');
+
+      if (currentLang === 'id' || (!data.creator && !data.version)) {
+        metaBox.classList.add('hidden');
+      } else {
+        metaBox.classList.remove('hidden');
+        if (data.creator) {
+          creatorRow.classList.remove('hidden');
+          document.getElementById('player-creator').textContent = data.creator;
+        } else {
+          creatorRow.classList.add('hidden');
+        }
+
+        if (data.version) {
+          versionRow.classList.remove('hidden');
+          document.getElementById('player-version').textContent = data.version;
+        } else {
+          versionRow.classList.add('hidden');
+        }
+      }
+    }
+
+    function closeGamePlayer() {
+      activeGame = null;
+      document.getElementById('game-iframe').src = '';
+      document.getElementById('player-section').classList.add('hidden');
+    }
+
+    // update static ui language strings
+    function applyLanguageUI() {
+      const t = i18n[currentLang];
+      document.getElementById('search-input').placeholder = t.searchPlaceholder;
+      document.getElementById('search-input-mobile').placeholder = t.searchPlaceholder;
+      document.getElementById('publish-label').textContent = t.publish;
+      document.getElementById('about-label').textContent = t.about;
+      document.getElementById('sidebar-heading').textContent = t.categories;
+      document.getElementById('hero-badge').textContent = t.heroBadge;
+      document.getElementById('hero-title').textContent = t.heroTitle;
+      document.getElementById('hero-subtitle').textContent = t.heroSubtitle;
+      document.getElementById('back-label').textContent = t.back;
+      document.getElementById('fullscreen-label').textContent = t.fullscreen;
+      document.getElementById('sidebar-footer-note').textContent = t.sidebarNote;
+      document.getElementById('modal-about-title').textContent = t.aboutTitle;
+      document.getElementById('modal-about-desc').textContent = t.aboutDesc;
+
+      const btnEn = document.getElementById('lang-en');
+      const btnId = document.getElementById('lang-id');
+      if (currentLang === 'en') {
+        btnEn.className = 'px-2.5 py-1 rounded-lg bg-crimson-500 text-white shadow-sm transition';
+        btnId.className = 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition';
+      } else {
+        btnId.className = 'px-2.5 py-1 rounded-lg bg-crimson-500 text-white shadow-sm transition';
+        btnEn.className = 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition';
+      }
+    }
+
+    function renderAll() {
+      applyLanguageUI();
+      renderGenres();
+      renderGamesGrid();
+      if (activeGame) updatePlayerMetadata();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // mobile sidebar controls
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+
+    function closeMobileSidebar() {
+      sidebar.classList.add('-translate-x-full');
+      backdrop.classList.add('hidden');
+    }
+
+    document.getElementById('sidebar-toggle').addEventListener('click', () => {
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    });
+
+    backdrop.addEventListener('click', closeMobileSidebar);
+
+    // language switchers
+    document.getElementById('lang-en').addEventListener('click', () => {
+      currentLang = 'en';
+      renderAll();
+    });
+
+    document.getElementById('lang-id').addEventListener('click', () => {
+      currentLang = 'id';
+      renderAll();
+    });
+
+    // search inputs
+    function handleSearch(val) {
+      searchQuery = val;
+      document.getElementById('search-input').value = val;
+      document.getElementById('search-input-mobile').value = val;
+      renderGamesGrid();
+    }
+
+    document.getElementById('search-input').addEventListener('input', (e) => handleSearch(e.target.value));
+    document.getElementById('search-input-mobile').addEventListener('input', (e) => handleSearch(e.target.value));
+
+    // clear filters & logo reset
+    document.getElementById('clear-filters-btn').addEventListener('click', () => {
+      selectedGenre = 'ALL';
+      selectedTag = null;
+      handleSearch('');
+      renderAll();
+    });
+
+    document.getElementById('logo-reset').addEventListener('click', (e) => {
+      e.preventDefault();
+      closeGamePlayer();
+      selectedGenre = 'ALL';
+      selectedTag = null;
+      handleSearch('');
+      renderAll();
+    });
+
+    // player controls
+    document.getElementById('close-player-btn').addEventListener('click', closeGamePlayer);
+
+    document.getElementById('fullscreen-btn').addEventListener('click', () => {
+      const wrapper = document.getElementById('iframe-wrapper');
+      if (wrapper.requestFullscreen) {
+        wrapper.requestFullscreen();
+      }
+    });
+
+    // about modal controls
+    const aboutModal = document.getElementById('about-modal');
+    function openAboutModal() {
+      aboutModal.classList.remove('hidden');
+      aboutModal.classList.add('flex');
+    }
+    function closeAboutModal() {
+      aboutModal.classList.add('hidden');
+      aboutModal.classList.remove('flex');
+    }
+
+    document.getElementById('about-btn').addEventListener('click', openAboutModal);
+    document.getElementById('close-about-btn').addEventListener('click', closeAboutModal);
+    document.getElementById('close-about-footer-btn').addEventListener('click', closeAboutModal);
+    aboutModal.addEventListener('click', (e) => {
+      if (e.target === aboutModal) closeAboutModal();
+    });
+
+    // boot
+    loadGamesRegistry();
+  </script>
+</body>
+</html>
