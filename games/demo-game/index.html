@@ -1,138 +1,3006 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Block Dodger</title>
-<style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh; display: grid; place-items: center;
-    background: #101522; color: #eef3ff; font-family: system-ui, sans-serif;
-  }
-  .game-wrap { width: min(92vw, 440px); text-align: center; }
-  h1 { margin: 0 0 6px; letter-spacing: 2px; }
-  p { margin: 0 0 14px; color: #aebbd3; font-size: 14px; }
-  canvas {
-    display: block; width: 100%; aspect-ratio: 4 / 5;
-    background: linear-gradient(#18243b, #111a2c);
-    border: 2px solid #344765; border-radius: 14px;
-    box-shadow: 0 16px 50px #0008; touch-action: none;
-  }
-  .bar { display: flex; justify-content: space-between; margin: 12px 4px; font-weight: 700; }
-  button {
-    border: 0; border-radius: 10px; padding: 11px 18px;
-    background: #65e6bd; color: #10221e; font-weight: 800; cursor: pointer;
-  }
-  button:hover { filter: brightness(1.08); }
-  .mobile { display: flex; justify-content: center; gap: 18px; margin-top: 12px; }
-  .mobile button { width: 76px; font-size: 20px; }
-</style>
-</head>
-<body>
-<main class="game-wrap">
-  <h1>BLOCK DODGER</h1>
-  <p>Move left and right. Avoid the falling blocks!</p>
-  <canvas id="game" width="400" height="500" aria-label="Block Dodger game"></canvas>
-  <div class="bar"><span>Score: <span id="score">0</span></span><span>Best: <span id="best">0</span></span></div>
-  <button id="restart">Start / Restart</button>
-  <div class="mobile">
-    <button id="left" aria-label="Move left">←</button>
-    <button id="right" aria-label="Move right">→</button>
-  </div>
-  <p style="margin-top:12px">Controls: ← → or A / D · On mobile, use the buttons</p>
-</main>
-<script>
-(() => {
-  const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
-  const scoreEl = document.getElementById('score');
-  const bestEl = document.getElementById('best');
-  const W = canvas.width, H = canvas.height;
-  let player, blocks, score, frame, running, gameOver, keys = {};
-  let best = Number(localStorage.getItem('blockDodgerBest') || 0);
-  bestEl.textContent = best;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LazyDev OS v1.04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <style>
+    /* reset and base retro terminal theme */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
 
-  function reset() {
-    player = { x: W / 2 - 18, y: H - 58, w: 36, h: 36, speed: 5 };
-    blocks = []; score = 0; frame = 0; running = true; gameOver = false;
-    scoreEl.textContent = score;
-  }
-  function spawnBlock() {
-    const size = 22 + Math.random() * 30;
-    blocks.push({ x: Math.random() * (W - size), y: -size, w: size, h: size,
-      speed: 2.4 + Math.min(score / 100, 4) + Math.random() * 1.4 });
-  }
-  function draw() {
-    ctx.clearRect(0, 0, W, H);
-    // subtle stars
-    ctx.fillStyle = '#ffffff22';
-    for (let i = 0; i < 32; i++) {
-      const x = (i * 83) % W, y = (i * 137 + frame * 0.25) % H;
-      ctx.fillRect(x, y, 2, 2);
+    :root {
+      --bg-dark: #050805;
+      --bg-panel: #081108;
+      --bg-elevated: #0d1d0d;
+      --green-main: #00ff00;
+      --green-dim: #009900;
+      --green-faint: rgba(0, 255, 0, 0.14);
+      --green-glow: rgba(0, 255, 0, 0.35);
+      --amber-warn: #ffb000;
+      --red-alert: #ff3333;
     }
-    if (player) {
-      ctx.fillStyle = '#65e6bd';
-      ctx.shadowColor = '#65e6bd'; ctx.shadowBlur = 16;
-      ctx.fillRect(player.x, player.y, player.w, player.h);
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#163b36';
-      ctx.fillRect(player.x + 8, player.y + 9, 5, 5);
-      ctx.fillRect(player.x + 23, player.y + 9, 5, 5);
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      color: var(--green-main);
+      font-family: 'VT323', monospace;
+      font-size: clamp(18px, 2.1vmin, 24px);
+      line-height: 1.25;
+      image-rendering: pixelated;
     }
-    ctx.fillStyle = '#ff6b78';
-    ctx.shadowColor = '#ff5265'; ctx.shadowBlur = 10;
-    blocks.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
-    ctx.shadowBlur = 0;
-    if (!running) {
-      ctx.fillStyle = '#080d18bb'; ctx.fillRect(0, 0, W, H);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 32px system-ui';
-      ctx.fillText(gameOver ? 'GAME OVER' : 'BLOCK DODGER', W / 2, H / 2 - 18);
-      ctx.font = '16px system-ui'; ctx.fillStyle = '#c5d1e5';
-      ctx.fillText(gameOver ? `Score: ${score}` : 'Press Start to play', W / 2, H / 2 + 18);
+
+    /* subtle crt scanlines & vignette overlay */
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      background:
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.28) 50%),
+        radial-gradient(circle at center, transparent 62%, rgba(0, 0, 0, 0.65) 100%);
+      background-size: 100% 4px, 100% 100%;
     }
-  }
-  function update() {
-    if (!running) return;
-    frame++;
-    if (keys.ArrowLeft || keys.a || keys.A) player.x -= player.speed;
-    if (keys.ArrowRight || keys.d || keys.D) player.x += player.speed;
-    player.x = Math.max(0, Math.min(W - player.w, player.x));
-    if (frame % Math.max(18, 48 - Math.floor(score / 30)) === 0) spawnBlock();
-    for (const b of blocks) {
-      b.y += b.speed;
-      if (player.x < b.x + b.w && player.x + player.w > b.x &&
-          player.y < b.y + b.h && player.y + player.h > b.y) {
-        running = false; gameOver = true;
-        if (score > best) {
-          best = score; localStorage.setItem('blockDodgerBest', best);
-          bestEl.textContent = best;
-        }
+
+    /* shared retro button styling */
+    button {
+      font-family: 'VT323', monospace;
+      font-size: inherit;
+      color: var(--green-main);
+      background: var(--bg-panel);
+      border: 2px solid var(--green-main);
+      padding: 0.35rem 0.75rem;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      transition: background 0.1s, color 0.1s, box-shadow 0.1s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--green-main);
+      color: #000000;
+      box-shadow: 0 0 12px var(--green-glow);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      border-color: var(--green-dim);
+      color: var(--green-dim);
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* story intro screen */
+    #story-screen {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      z-index: 500;
+      cursor: pointer;
+    }
+
+    .story-box {
+      max-width: 780px;
+      width: 100%;
+      text-align: center;
+      padding: 2rem 1.5rem;
+      border: 2px solid rgba(0, 255, 0, 0.25);
+      background: rgba(5, 12, 5, 0.85);
+      box-shadow: 0 0 25px rgba(0, 255, 0, 0.08);
+    }
+
+    #story-text {
+      font-size: clamp(24px, 3.6vmin, 38px);
+      min-height: 3.2em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 0 0 8px var(--green-glow);
+    }
+
+    .story-hint {
+      margin-top: 1.5rem;
+      font-size: clamp(16px, 2vmin, 21px);
+      color: var(--green-dim);
+      animation: blink 1.1s steps(2, start) infinite;
+    }
+
+    .story-progress {
+      margin-top: 0.65rem;
+      font-size: 0.85em;
+      color: var(--green-dim);
+    }
+
+    @keyframes blink {
+      to { visibility: hidden; }
+    }
+
+    /* desktop environment */
+    #desktop-screen {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 42%, #0a170a 0%, #030603 100%);
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* subtle grid wallpaper */
+    #desktop-screen::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(0, 255, 0, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 0, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+    }
+
+    /* top system status bar */
+    .top-bar {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.45rem 0.9rem;
+      background: var(--bg-panel);
+      border-bottom: 2px solid var(--green-main);
+    }
+
+    .top-bar-left, .top-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .sys-pill {
+      padding: 0.1rem 0.5rem;
+      border: 1px solid var(--green-dim);
+      background: rgba(0, 255, 0, 0.06);
+      font-size: 0.92em;
+    }
+
+    .top-btn {
+      padding: 0.15rem 0.55rem;
+      font-size: 0.9em;
+    }
+
+    /* workspace area where app windows live */
+    #workspace {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.2vw;
+      padding: 1.5vh 2vw;
+    }
+
+    /* watermark when no window is open */
+    .desktop-watermark {
+      position: absolute;
+      text-align: center;
+      color: rgba(0, 255, 0, 0.22);
+      pointer-events: none;
+    }
+
+    .desktop-watermark h1 {
+      font-size: clamp(42px, 8vmin, 88px);
+      letter-spacing: 6px;
+      font-weight: normal;
+    }
+
+    .desktop-watermark p {
+      font-size: clamp(18px, 2.3vmin, 26px);
+    }
+
+    /* proportional application window */
+    .app-window {
+      position: relative;
+      width: min(86vw, 920px);
+      height: min(74vh, 640px);
+      background: var(--bg-panel);
+      border: 2px solid var(--green-main);
+      box-shadow: 0 0 0 2px #000, 0 0 28px rgba(0, 255, 0, 0.22);
+      display: none;
+      flex-direction: column;
+      z-index: 15;
+    }
+
+    .app-window.active {
+      display: flex;
+    }
+
+    /* dual monitor side-by-side mode */
+    #workspace.dual-mode .app-window.active {
+      width: 47.5vw;
+      max-width: 760px;
+      height: min(76vh, 660px);
+    }
+
+    /* rgb gaming chair cosmetic glow on workspace & windows */
+    body.has-rgb-chair .app-window {
+      animation: rgbBorderCycle 6s linear infinite;
+    }
+
+    @keyframes rgbBorderCycle {
+      0%   { box-shadow: 0 0 0 2px #000, 0 0 24px rgba(0, 255, 0, 0.35); }
+      33%  { box-shadow: 0 0 0 2px #000, 0 0 24px rgba(0, 229, 255, 0.35); }
+      66%  { box-shadow: 0 0 0 2px #000, 0 0 24px rgba(255, 0, 220, 0.32); }
+      100% { box-shadow: 0 0 0 2px #000, 0 0 24px rgba(0, 255, 0, 0.35); }
+    }
+
+    .window-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.4rem 0.75rem;
+      background: var(--green-main);
+      color: #000000;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .window-close {
+      background: #000000;
+      color: var(--green-main);
+      border: 1px solid #000000;
+      padding: 0.05rem 0.5rem;
+      font-size: 0.95em;
+    }
+
+    .window-close:hover {
+      background: #1a331a;
+      color: var(--green-main);
+      box-shadow: none;
+    }
+
+    .window-body {
+      flex: 1;
+      padding: 1rem 1.2rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    /* custom scrollbar for retro windows */
+    .window-body::-webkit-scrollbar {
+      width: 10px;
+    }
+    .window-body::-webkit-scrollbar-track {
+      background: #030703;
+      border-left: 1px solid var(--green-dim);
+    }
+    .window-body::-webkit-scrollbar-thumb {
+      background: var(--green-dim);
+    }
+
+    /* terminal app specific styles */
+    .terminal-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.6rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px dashed var(--green-dim);
+    }
+
+    .naming-panel, .compile-panel {
+      border: 2px solid var(--green-main);
+      background: var(--bg-elevated);
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .input-line {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: #020502;
+      border: 1px solid var(--green-main);
+      padding: 0.45rem 0.7rem;
+      font-size: 1.15em;
+    }
+
+    .cursor-block {
+      display: inline-block;
+      width: 0.55em;
+      height: 1.05em;
+      background: var(--green-main);
+      animation: blink 0.8s steps(2, start) infinite;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 26px;
+      border: 2px solid var(--green-main);
+      background: #020502;
+      padding: 2px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green-main);
+      transition: width 0.06s linear;
+    }
+
+    /* fake ide editor styling */
+    .ide-window {
+      background: #020502;
+      border: 1px solid var(--green-main);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .ide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.25rem 0.65rem;
+      background: rgba(0, 255, 0, 0.12);
+      border-bottom: 1px solid var(--green-dim);
+      font-size: 0.85em;
+      color: var(--green-main);
+    }
+
+    .ide-editor-body {
+      height: 165px;
+      overflow-y: auto;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.92em;
+      line-height: 1.35;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .ide-editor-body::-webkit-scrollbar {
+      width: 8px;
+    }
+    .ide-editor-body::-webkit-scrollbar-track {
+      background: #020502;
+    }
+    .ide-editor-body::-webkit-scrollbar-thumb {
+      background: var(--green-dim);
+    }
+
+    .ide-line {
+      display: flex;
+      gap: 0.65rem;
+    }
+
+    .ide-ln {
+      color: #3d7a3d;
+      min-width: 2.1em;
+      text-align: right;
+      user-select: none;
+    }
+
+    .ide-code {
+      flex: 1;
+    }
+
+    .tok-kw { color: #00e5ff; }
+    .tok-str { color: #ffe600; }
+    .tok-num { color: #ff8844; }
+    .tok-cmt { color: #5b8c5a; font-style: italic; }
+    .tok-fn { color: #7dff7d; }
+
+    .project-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .project-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid var(--green-dim);
+      background: rgba(0, 255, 0, 0.04);
+    }
+
+    /* steam dashboard styles */
+    .steam-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .steam-card {
+      border: 2px solid var(--green-dim);
+      background: var(--bg-elevated);
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .steam-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--green-dim);
+      padding-bottom: 0.25rem;
+    }
+
+    .steam-card h3 {
+      font-size: 1.25em;
+      word-break: break-word;
+    }
+
+    .star-badge {
+      color: #ffe600;
+      font-weight: bold;
+      white-space: nowrap;
+      text-shadow: 0 0 6px rgba(255, 230, 0, 0.35);
+    }
+
+    .review-feed {
+      margin-top: 0.3rem;
+      border: 1px solid var(--green-dim);
+      background: #020502;
+      padding: 0.4rem 0.5rem;
+      max-height: 92px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.86em;
+    }
+
+    .review-feed::-webkit-scrollbar {
+      width: 6px;
+    }
+    .review-feed::-webkit-scrollbar-thumb {
+      background: var(--green-dim);
+    }
+
+    .review-line {
+      color: #88cc88;
+      border-bottom: 1px dashed rgba(0, 255, 0, 0.14);
+      padding-bottom: 0.15rem;
+    }
+
+    .review-line:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    /* mail inbox styles */
+    .mail-warning {
+      border: 1px solid var(--amber-warn);
+      color: var(--amber-warn);
+      padding: 0.5rem 0.75rem;
+      background: rgba(255, 176, 0, 0.08);
+    }
+
+    .mail-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem;
+      border: 2px solid var(--green-main);
+      background: var(--bg-elevated);
+    }
+
+    .mail-details {
+      flex: 1;
+      min-width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .mail-header-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.92em;
+    }
+
+    .mail-sender {
+      color: var(--green-main);
+      font-weight: bold;
+    }
+
+    .mail-tone {
+      color: var(--green-dim);
+      font-size: 0.9em;
+    }
+
+    .mail-body-text {
+      color: var(--green-main);
+      font-size: 1.05em;
+    }
+
+    .mail-tag {
+      display: inline-block;
+      padding: 0.05rem 0.45rem;
+      border: 1px solid var(--amber-warn);
+      color: var(--amber-warn);
+      font-size: 0.85em;
+    }
+
+    .mail-tag.exploiter {
+      border-color: var(--red-alert);
+      color: var(--red-alert);
+    }
+
+    .mail-tag.sponsor {
+      border-color: #00e5ff;
+      color: #00e5ff;
+    }
+
+    /* browser app styles */
+    .browser-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid var(--green-dim);
+    }
+
+    .browser-url {
+      flex: 1;
+      background: #020502;
+      border: 1px solid var(--green-dim);
+      padding: 0.3rem 0.65rem;
+      color: var(--green-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .shop-item {
+      border: 2px solid var(--green-main);
+      background: var(--bg-elevated);
+      padding: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+    }
+
+    /* bottom taskbar */
+    .taskbar {
+      position: relative;
+      z-index: 25;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.5rem 0.9rem;
+      background: var(--bg-panel);
+      border-top: 2px solid var(--green-main);
+    }
+
+    .taskbar-apps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+    }
+
+    .taskbar-btn {
+      position: relative;
+      padding: 0.4rem 0.9rem;
+      font-weight: bold;
+    }
+
+    .taskbar-btn.open-app {
+      background: var(--green-main);
+      color: #000000;
+    }
+
+    .mail-badge {
+      display: none;
+      margin-left: 0.35rem;
+      padding: 0 0.35rem;
+      background: var(--red-alert);
+      color: #ffffff;
+      font-size: 0.85em;
+    }
+
+    .bank-box {
+      padding: 0.35rem 0.85rem;
+      border: 2px solid var(--green-main);
+      background: #020602;
+      font-size: 1.15em;
+      letter-spacing: 0.5px;
+      text-shadow: 0 0 6px var(--green-glow);
+    }
+
+    /* glitch-hunter & multi-mode minigame overlay */
+    #minigame-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.86);
+      z-index: 200;
+      display: none;
+    }
+
+    .minigame-hud {
+      position: absolute;
+      top: 1.2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      background: var(--bg-panel);
+      border: 2px solid var(--green-main);
+      padding: 0.6rem 1.2rem;
+      pointer-events: none;
+      min-width: min(90vw, 460px);
+    }
+
+    #glitch-target {
+      position: absolute;
+      width: 110px;
+      height: 110px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 3px solid var(--green-main);
+      background: rgba(0, 255, 0, 0.12);
+      box-shadow: 0 0 18px var(--green-glow), inset 0 0 12px var(--green-glow);
+      cursor: crosshair;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #glitch-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px dashed #ff3333;
+      background: rgba(255, 51, 51, 0.18);
+      pointer-events: none;
+    }
+
+    /* mode 2: horizontal timing bar ("sync patch") */
+    #timing-minigame {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(88vw, 560px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      background: var(--bg-panel);
+      border: 2px solid var(--green-main);
+      padding: 1.4rem 1.2rem;
+      box-shadow: 0 0 25px rgba(0, 255, 0, 0.25);
+    }
+
+    .timing-track {
+      position: relative;
+      width: 100%;
+      height: 44px;
+      background: #020502;
+      border: 2px solid var(--green-main);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .timing-track.miss-flash {
+      border-color: var(--red-alert);
+      box-shadow: 0 0 16px rgba(255, 51, 51, 0.55);
+    }
+
+    .timing-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(0, 255, 0, 0.28);
+      border-left: 2px solid var(--green-main);
+      border-right: 2px solid var(--green-main);
+      box-shadow: inset 0 0 12px var(--green-glow);
+    }
+
+    .timing-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      transform: translateX(-50%);
+      background: #ffe600;
+      box-shadow: 0 0 10px #ffe600;
+      pointer-events: none;
+    }
+
+    /* mode 3: 3x3 glitch node grid ("decrypt fix") */
+    #grid-minigame {
+      position: absolute;
+      top: 54%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.9rem;
+      background: var(--bg-panel);
+      border: 2px solid var(--green-main);
+      padding: 1.2rem;
+      box-shadow: 0 0 25px rgba(0, 255, 0, 0.25);
+    }
+
+    .decrypt-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(76px, 96px));
+      grid-template-rows: repeat(3, minmax(76px, 96px));
+      gap: 0.65rem;
+    }
+
+    .decrypt-node {
+      background: #030803;
+      border: 2px solid var(--green-dim);
+      color: var(--green-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15em;
+      cursor: pointer;
+      transition: transform 0.06s;
+    }
+
+    .decrypt-node.active-glitch {
+      border-color: var(--red-alert);
+      background: rgba(255, 51, 51, 0.24);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(255, 51, 51, 0.6);
+      font-weight: bold;
+    }
+
+    /* mode 4: ban hammer player lookup list */
+    #ban-minigame {
+      position: absolute;
+      top: 55%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(92vw, 540px);
+      display: none;
+      flex-direction: column;
+      gap: 0.75rem;
+      background: var(--bg-panel);
+      border: 2px solid var(--red-alert);
+      padding: 1.1rem;
+      box-shadow: 0 0 28px rgba(255, 51, 51, 0.35);
+    }
+
+    .ban-target-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.45rem 0.7rem;
+      background: rgba(255, 51, 51, 0.14);
+      border: 1px solid var(--red-alert);
+      color: #ffffff;
+    }
+
+    .ban-player-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.55rem;
+      max-height: 46vh;
+      overflow-y: auto;
+    }
+
+    .ban-player-btn {
+      text-align: left;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--green-dim);
+      background: #030803;
+      color: var(--green-main);
+      text-transform: none;
+      font-size: 0.98em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ban-player-btn:hover {
+      background: var(--red-alert);
+      border-color: var(--red-alert);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 51, 51, 0.55);
+    }
+
+    /* transient toast banner inside desktop */
+    #toast-msg {
+      position: fixed;
+      top: 3.4rem;
+      right: 1rem;
+      background: var(--bg-panel);
+      border: 2px solid var(--green-main);
+      padding: 0.45rem 0.85rem;
+      z-index: 300;
+      display: none;
+      box-shadow: 0 0 15px var(--green-glow);
+    }
+
+    /* streamer hype banner */
+    #streamer-banner {
+      position: fixed;
+      top: 3.35rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0a1f0a;
+      border: 2px solid #ffe600;
+      color: #ffe600;
+      padding: 0.35rem 1rem;
+      z-index: 160;
+      display: none;
+      box-shadow: 0 0 18px rgba(255, 230, 0, 0.35);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* server overload emergency popup */
+    #server-crash-modal {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(90vw, 460px);
+      background: #1a0404;
+      border: 3px solid var(--red-alert);
+      color: #ffffff;
+      padding: 1.2rem;
+      z-index: 185;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.75rem;
+      box-shadow: 0 0 35px rgba(255, 51, 51, 0.7);
+    }
+
+    #server-crash-modal h2 {
+      color: var(--red-alert);
+      font-size: 1.55em;
+      letter-spacing: 1px;
+      animation: blink 0.6s steps(2, start) infinite;
+    }
+
+    .crash-bar-track {
+      width: 100%;
+      height: 22px;
+      background: #050000;
+      border: 2px solid var(--red-alert);
+      padding: 2px;
+    }
+
+    .crash-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--red-alert);
+      transition: width 0.08s linear;
+    }
+
+    /* classic retro fake ad pop-up */
+    .fake-ad-popup {
+      position: fixed;
+      width: min(82vw, 330px);
+      background: #0d161d;
+      border: 2px solid #00e5ff;
+      box-shadow: 4px 4px 0 #000, 0 0 18px rgba(0, 229, 255, 0.35);
+      z-index: 170;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .fake-ad-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.2rem 0.5rem;
+      background: #00e5ff;
+      color: #000000;
+      font-weight: bold;
+      font-size: 0.9em;
+    }
+
+    .fake-ad-close {
+      background: #ff3333;
+      color: #ffffff;
+      border: 1px solid #000;
+      padding: 0 0.35rem;
+      font-size: 0.85em;
+      line-height: 1.1;
+    }
+
+    .fake-ad-close:hover {
+      background: #cc0000;
+      color: #ffffff;
+      box-shadow: none;
+    }
+
+    .fake-ad-body {
+      padding: 0.85rem;
+      text-align: center;
+      color: #e0faff;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    @media (max-width: 640px) {
+      .app-window {
+        width: 95vw;
+        height: 72vh;
+      }
+      #workspace.dual-mode {
+        flex-direction: column;
+      }
+      #workspace.dual-mode .app-window.active {
+        width: 95vw;
+        height: 36vh;
+      }
+      .taskbar {
+        justify-content: center;
       }
     }
-    const before = blocks.length;
-    blocks = blocks.filter(b => b.y < H + b.h);
-    score += before - blocks.length;
-    scoreEl.textContent = score;
-  }
-  function loop() { update(); draw(); requestAnimationFrame(loop); }
-  document.addEventListener('keydown', e => {
-    if (['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
-    keys[e.key] = true;
-    if (e.key === ' ' && !running) reset();
-  });
-  document.addEventListener('keyup', e => keys[e.key] = false);
-  document.getElementById('restart').addEventListener('click', reset);
-  function holdButton(id, key) {
-    const btn = document.getElementById(id);
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); keys[key] = true; });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel'])
-      btn.addEventListener(ev, () => keys[key] = false);
-  }
-  holdButton('left', 'ArrowLeft'); holdButton('right', 'ArrowRight');
-  draw(); loop();
-})();
-</script>
+  </style>
+</head>
+<body>
+  <div class="crt-overlay"></div>
+
+  <!-- story intro overlay -->
+  <div id="story-screen" role="button" tabindex="0" aria-label="Story dialogue">
+    <div class="story-box">
+      <div id="story-text">??: Bro wake up!!</div>
+      <div class="story-hint">[ PRESS SPACE OR CLICK TO CONTINUE ]</div>
+      <div class="story-progress" id="story-progress">1 / 8</div>
+    </div>
+  </div>
+
+  <!-- main desktop os -->
+  <div id="desktop-screen">
+    <!-- top bar with encrypted net-worth tracker, audio toggle & fullscreen controls -->
+    <div class="top-bar">
+      <div class="top-bar-left">
+        <span>LAZYDEV_OS v1.04</span>
+        <span class="sys-pill" id="stat-typing">WORK SPEED: 0.5x</span>
+        <span class="sys-pill" id="stat-best">BEST SAVINGS: $0</span>
+        <span class="sys-pill" id="stat-gear" style="display: none;">GEAR: NONE</span>
+      </div>
+      <div class="top-bar-right">
+        <button type="button" class="top-btn" id="btn-audio-toggle">SOUND: ON</button>
+        <button type="button" class="top-btn" id="btn-fullscreen-toggle">FULLSCREEN [ESC]</button>
+      </div>
+    </div>
+
+    <!-- central workspace -->
+    <div id="workspace">
+      <div class="desktop-watermark">
+        <h1>LAZYDEV</h1>
+        <p>CLICK AN APP ON THE TASKBAR BELOW</p>
+      </div>
+
+      <!-- 1. studio window -->
+      <div class="app-window" id="win-TERMINAL">
+        <div class="window-titlebar">
+          <span>GAME STUDIO - MY PROJECTS</span>
+          <button type="button" class="window-close" data-close="TERMINAL">X</button>
+        </div>
+        <div class="window-body">
+          <div class="terminal-header">
+            <div>
+              <div>STATUS: <span id="term-status">READY TO MAKE A GAME</span></div>
+              <div style="font-size: 0.9em; color: var(--green-dim);">
+                YOUR FIRST GAME IS FREE. EACH NEW GAME COSTS 3X MORE TO LAUNCH.
+              </div>
+            </div>
+            <button type="button" id="btn-new-project">+ CREATE NEW GAME ($0)</button>
+          </div>
+
+          <!-- project naming sub-panel -->
+          <div class="naming-panel" id="naming-panel" style="display: none;">
+            <div>TYPE YOUR NEW GAME'S NAME (PRESS ENTER TO LAUNCH, ESC TO CANCEL):</div>
+            <div class="input-line">
+              <span>&gt;</span>
+              <span id="project-name-text"></span><span class="cursor-block"></span>
+            </div>
+            <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+              <button type="button" id="btn-confirm-name">LAUNCH GAME [ENTER]</button>
+              <button type="button" id="btn-cancel-name">CANCEL [ESC]</button>
+            </div>
+          </div>
+
+          <!-- active update / fake ide key-mashing sub-panel -->
+          <div class="compile-panel" id="compile-panel" style="display: none;">
+            <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+              <span>UPDATE PROGRESS FOR: <strong id="compile-game-name"></strong></span>
+              <span id="compile-pct">0.0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="compile-bar"></div>
+            </div>
+            <div class="ide-window">
+              <div class="ide-header">
+                <span>LAZYCODE_IDE // update_patch.js</span>
+                <span id="ide-helper-hint">MASH ANY KEY TO WRITE CODE</span>
+              </div>
+              <div class="ide-editor-body" id="ide-editor-body"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+              <span style="font-size: 0.9em; color: var(--green-dim);">REWARD: +40 PLAYERS ONLINE &amp; +0.3 ★ RATING</span>
+              <button type="button" id="btn-mobile-mash">TYPE CODE (+SPEED)</button>
+            </div>
+          </div>
+
+          <!-- published games list inside studio -->
+          <div>
+            <div style="margin-bottom: 0.45rem; color: var(--green-dim);">YOUR RELEASED GAMES:</div>
+            <div class="project-list" id="terminal-games-list">
+              <div style="color: var(--green-dim);">No games released yet. Click + CREATE NEW GAME to start!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. lazysteam window -->
+      <div class="app-window" id="win-STEAM">
+        <div class="window-titlebar">
+          <span>LAZYSTEAM - STORE &amp; STATS</span>
+          <button type="button" class="window-close" data-close="STEAM">X</button>
+        </div>
+        <div class="window-body">
+          <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px dashed var(--green-dim); padding-bottom: 0.5rem;">
+            <span>LIVE PLAYER STATS, RATINGS &amp; REVIEWS</span>
+            <span id="steam-revenue-rate" style="color: var(--green-dim);">EARNING: $0.00/sec</span>
+          </div>
+          <div id="steam-content"></div>
+        </div>
+      </div>
+
+      <!-- 3. mail window -->
+      <div class="app-window" id="win-MAIL">
+        <div class="window-titlebar">
+          <span>DEVMAIL - PLAYER INBOX</span>
+          <button type="button" class="window-close" data-close="MAIL">X</button>
+        </div>
+        <div class="window-body">
+          <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+            <span>UNREAD MESSAGES: <strong id="mail-count">0</strong> / 5</span>
+            <span style="color: var(--green-dim);">FIX BUGS TO PROTECT YOUR ★ RATING!</span>
+          </div>
+          <div class="mail-warning" id="mail-drain-warning" style="display: none;">
+            WARNING: MORE THAN 2 UNREAD MESSAGES! UPSET PLAYERS ARE QUITTING (-8 PLAYERS ONLINE/SEC)!
+          </div>
+          <div id="mail-list" style="display: flex; flex-direction: column; gap: 0.65rem;"></div>
+        </div>
+      </div>
+
+      <!-- 4. browser window -->
+      <div class="app-window" id="win-BROWSER">
+        <div class="window-titlebar">
+          <span>NETSURF WEB BROWSER</span>
+          <button type="button" class="window-close" data-close="BROWSER">X</button>
+        </div>
+        <div class="window-body">
+          <div class="browser-bar">
+            <button type="button" id="btn-browser-back" disabled>BACK</button>
+            <div class="browser-url" id="browser-url">http://home.lazydev.local</div>
+          </div>
+
+          <!-- browser home view -->
+          <div id="browser-home-view" style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; gap: 1rem; text-align: center;">
+            <div style="font-size: 1.5em;">WELCOME TO NETSURF</div>
+            <div style="color: var(--green-dim); max-width: 460px;">
+              BOOKMARKS: Visit LazyBay to buy better gear, dual monitors, and automation scripts.
+            </div>
+            <button type="button" id="btn-open-lazybay" style="font-size: 1.2em; padding: 0.6rem 1.2rem;">
+              OPEN LAZYBAY.COM
+            </button>
+          </div>
+
+          <!-- browser lazybay shop view -->
+          <div id="browser-shop-view" style="display: none; flex-direction: column; gap: 0.85rem;">
+            <div style="border-bottom: 1px dashed var(--green-dim); padding-bottom: 0.45rem;">
+              <strong>LAZYBAY.COM</strong> - DESK GEAR &amp; AUTOMATION UPGRADES
+            </div>
+
+            <div class="shop-item">
+              <div>
+                <div style="font-size: 1.2em;"><strong>MECHANICAL KEYBOARD</strong></div>
+                <div style="color: var(--green-dim);">
+                  Clicky switches that double your Work Speed (2x faster game updates!).
+                </div>
+                <div style="margin-top: 0.2rem;">
+                  Current Work Speed: <strong id="shop-typing-val">0.5x</strong>
+                </div>
+              </div>
+              <button type="button" id="btn-buy-keyboard">BUY ($500)</button>
+            </div>
+
+            <div class="shop-item">
+              <div>
+                <div style="font-size: 1.2em;"><strong>RGB GAMING CHAIR</strong></div>
+                <div style="color: var(--green-dim);">
+                  Pro gamer posture! Adds neon RGB glow and boosts passive player retention.
+                </div>
+              </div>
+              <button type="button" id="btn-buy-chair">BUY ($800)</button>
+            </div>
+
+            <div class="shop-item">
+              <div>
+                <div style="font-size: 1.2em;"><strong>SECOND MONITOR</strong></div>
+                <div style="color: var(--green-dim);">
+                  Keep two apps open side-by-side (e.g. watch LazySteam while coding in Studio).
+                </div>
+              </div>
+              <button type="button" id="btn-buy-monitor">BUY ($1,200)</button>
+            </div>
+
+            <div class="shop-item">
+              <div>
+                <div style="font-size: 1.2em;"><strong>AUTO-CODER BOT / INTERN</strong></div>
+                <div style="color: var(--green-dim);">
+                  Slowly ticks up Update Progress automatically whenever a game update is active.
+                </div>
+              </div>
+              <button type="button" id="btn-buy-autocoder">BUY ($2,000)</button>
+            </div>
+
+            <div class="shop-item">
+              <div>
+                <div style="font-size: 1.2em;"><strong>AUTO-MODERATOR SCRIPT</strong></div>
+                <div style="color: var(--green-dim);">
+                  Automatically bans cheaters in your Mail inbox and collects the +$50 reward!
+                </div>
+              </div>
+              <button type="button" id="btn-buy-automod">BUY ($3,500)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- bottom taskbar -->
+    <div class="taskbar">
+      <div class="taskbar-apps">
+        <button type="button" class="taskbar-btn" data-app="TERMINAL">STUDIO</button>
+        <button type="button" class="taskbar-btn" data-app="STEAM">LAZYSTEAM</button>
+        <button type="button" class="taskbar-btn" data-app="MAIL">
+          MAIL<span class="mail-badge" id="mail-badge">!</span>
+        </button>
+        <button type="button" class="taskbar-btn" data-app="BROWSER">BROWSER</button>
+      </div>
+      <div class="bank-box" id="bank-balance">MONEY: $0.00</div>
+    </div>
+  </div>
+
+  <!-- streamer hype event banner -->
+  <div id="streamer-banner"></div>
+
+  <!-- server overload emergency event modal -->
+  <div id="server-crash-modal">
+    <h2>! SERVER OVERLOAD !</h2>
+    <div>Traffic spike! Stabilize the servers in <strong id="crash-timer-text">10.0s</strong> or lose 35% of active players!</div>
+    <div class="crash-bar-track">
+      <div class="crash-bar-fill" id="crash-bar-fill"></div>
+    </div>
+    <button type="button" id="btn-reboot-server" style="border-color: #ff3333; color: #ff3333; font-weight: bold;">
+      REBOOT NODES [MASH CLICK OR SPACE]
+    </button>
+  </div>
+
+  <!-- multi-mode issue fixing minigame overlay -->
+  <div id="minigame-overlay">
+    <div class="minigame-hud">
+      <div style="font-size: 1.25em;" id="minigame-title">TARGET LOCK</div>
+      <div id="minigame-desc">Click inside the shrinking target 3 times to fix the issue!</div>
+      <div style="margin-top: 0.25rem;">Fixes left: <strong id="minigame-hits">3</strong></div>
+    </div>
+
+    <!-- mode 1: target lock -->
+    <div id="glitch-target" role="button" aria-label="Issue target">
+      <div id="glitch-inner"></div>
+    </div>
+
+    <!-- mode 2: horizontal timing bar ("sync patch") -->
+    <div id="timing-minigame">
+      <div class="timing-track" id="timing-track">
+        <div class="timing-zone" id="timing-zone"></div>
+        <div class="timing-marker" id="timing-marker"></div>
+      </div>
+      <button type="button" id="btn-timing-lock">LOCK PATCH [SPACE OR CLICK]</button>
+    </div>
+
+    <!-- mode 3: 3x3 glitch node grid ("decrypt fix") -->
+    <div id="grid-minigame">
+      <div class="decrypt-grid" id="decrypt-grid"></div>
+    </div>
+
+    <!-- mode 4: ban hammer player lookup -->
+    <div id="ban-minigame">
+      <div class="ban-target-header">
+        <span>TARGET CHEATER: <strong id="ban-target-name" style="color: #ffe600;"></strong></span>
+        <span style="font-size: 0.88em; color: #ff9999;">WRONG BAN = LOSE PLAYERS &amp; RATING!</span>
+      </div>
+      <div class="ban-player-list" id="ban-player-list"></div>
+    </div>
+  </div>
+
+  <div id="toast-msg"></div>
+
+  <script>
+    (function () {
+      // exact story intro lines updated to match approachable studio & browser names
+      const STORY_LINES = [
+        "??: Bro wake up!!",
+        "???: Finally, you're awake.",
+        "???: Y'know, I feel like you haven't done much progress. ",
+        "???: You're literally staring at a blank screen for 12 hours.",
+        "???: Now, make a game, rent's due 1 week!",
+        "???: Click the STUDIO button to start your first game.",
+        "???: Use the BROWSER button to buy upgrades once you're rich.",
+        "???: Good luck, I hope you do well."
+      ];
+
+      // mix of real game logic and humorous fictional game dev lines for the fake ide
+      const FAKE_IDE_LINES = [
+        'if (player.isFalling) { applyGravity(9.81); }',
+        'const funLevel = calculateVibes(player.energy * 1.5);',
+        '// TODO: fix spaghetti physics before players notice',
+        'function spawnBoss(name = "Ultra Slime") { boss.hp = 9999; }',
+        'while (bugs > 0) { drinkCoffee(); bugs--; }',
+        'engine.setFPS(120); // please don\'t crash',
+        'if (player.clippingThroughWall) { pretendItsASecret(); }',
+        'loadTexture("totally_not_stolen_tree.png");',
+        'audio.play("epic_explosion_v4_FINAL.wav");',
+        'let motivation = Math.max(0, sleepHours - 2);',
+        'const hitBox = createBox(player.x, player.y, 32, 64);',
+        'if (enemy.seesPlayer()) { enemy.screamAndCharge(); }',
+        '// temporary hack from 3am - do NOT delete or world breaks',
+        'camera.shake({ intensity: 0.85, duration: 0.3 });',
+        'let lootDrop = Math.random() > 0.99 ? "Mythic Sword" : "Stick";',
+        'physics.friction = 0.92; // stop players sliding onto mars',
+        'function saveGame() { localStorage.setItem("hope", "true"); }',
+        'if (fps < 30) { hideHalfTheParticles(); }',
+        'player.jumpVelocity = -420; // feels pretty crisp',
+        'const patchNotes = "Fixed minor bugs and improved stability";'
+      ];
+
+      // realistic player email templates across casual, professional, dramatic, and blunt styles
+      const PLAYER_EMAIL_TEMPLATES = [
+        // casual / gamer slang - bug
+        {
+          type: "BUG",
+          sender: "gamer99@devmail.com",
+          tone: "Casual",
+          text: "yo the physics went crazy and my character flew into orbit lol pls fix",
+          action: "FIX BUG"
+        },
+        {
+          type: "BUG",
+          sender: "tina.plays@devmail.com",
+          tone: "Casual",
+          text: "hey dev! i fell straight through the floor near the checkpoint haha, might wanna patch that",
+          action: "FIX BUG"
+        },
+        // polite / professional - bug
+        {
+          type: "BUG",
+          sender: "sarah.chen@devmail.com",
+          tone: "Polite",
+          text: "Hello, I encountered a collision issue near the second level that prevents progress.",
+          action: "FIX BUG"
+        },
+        {
+          type: "BUG",
+          sender: "alex.rivera@devmail.com",
+          tone: "Polite",
+          text: "Good evening. The settings menu freezes whenever I try to adjust the volume slider.",
+          action: "FIX BUG"
+        },
+        // panicked / dramatic - bug
+        {
+          type: "BUG",
+          sender: "xX_Shadow_Xx@devmail.com",
+          tone: "Panicked",
+          text: "HELP!! My save glitched and now everything is spinning upside down!!",
+          action: "FIX BUG"
+        },
+        // short & blunt - bug
+        {
+          type: "BUG",
+          sender: "marco.v@devmail.com",
+          tone: "Blunt",
+          text: "game crashes when i jump into walls.",
+          action: "FIX BUG"
+        },
+        // casual / gamer slang - exploiter
+        {
+          type: "EXPLOITER",
+          sender: "kyle.gg@devmail.com",
+          tone: "Casual",
+          text: "bruh '{target}' in my lobby is speedhacking across the whole map",
+          action: "BAN PLAYER"
+        },
+        {
+          type: "EXPLOITER",
+          sender: "nina.streams@devmail.com",
+          tone: "Casual",
+          text: "yo '{target}' has infinite health in pvp rn, everyone in chat is mad lol",
+          action: "BAN PLAYER"
+        },
+        // polite / professional - exploiter
+        {
+          type: "EXPLOITER",
+          sender: "david.park@devmail.com",
+          tone: "Polite",
+          text: "Good afternoon, I would like to report player '{target}' for exploiting movement speed in multiplayer.",
+          action: "BAN PLAYER"
+        },
+        // panicked / dramatic - exploiter
+        {
+          type: "EXPLOITER",
+          sender: "pro_sniper77@devmail.com",
+          tone: "Panicked",
+          text: "CHEATER '{target}' IS RUINING EVERY MATCH RIGHT NOW DO SOMETHING!!",
+          action: "BAN PLAYER"
+        },
+        // short & blunt - exploiter
+        {
+          type: "EXPLOITER",
+          sender: "lee.ch@devmail.com",
+          tone: "Blunt",
+          text: "player '{target}' is using aimbot in ranked.",
+          action: "BAN PLAYER"
+        },
+        // sponsor / scam offers
+        {
+          type: "SPONSOR",
+          sender: "SponsorDeal@devmail.com",
+          tone: "Promo",
+          text: "Put our banner ad in your game for +$300 instant cash! (Players might hate it: -20 players)",
+          action: "ACCEPT ($300)"
+        },
+        {
+          type: "SPONSOR",
+          sender: "energy_crypto@devmail.com",
+          tone: "Shady",
+          text: "Add our sketchy crypto miner to your launcher! +$300 instant cash, -20 players online.",
+          action: "ACCEPT ($300)"
+        }
+      ];
+
+      // realistic usernames + lookalike decoys for the ban-list minigame
+      const CHEATER_NAMES_POOL = [
+        "xX_DarkVortex_Xx",
+        "SpeedDemon99",
+        "NoScope_King",
+        "GlitchWizard42",
+        "ShadowBlade07",
+        "LagSwitchPro",
+        "AimBot_Andy",
+        "WallHackWilly",
+        "TurboNinja_YT",
+        "SilentReaper88"
+      ];
+
+      const INNOCENT_DECOY_NAMES = [
+        "xX_DarkVortax_Xx",
+        "SpeedDemon98",
+        "NoScope_Knight",
+        "GlitchWizard24",
+        "ShadowBlaze07",
+        "LagSwitchBro",
+        "AimBot_Randy",
+        "WallHackBilly",
+        "TurboNinja_TV",
+        "SilentSleeper88",
+        "CozyCat_2026",
+        "PixelBuilder",
+        "JustChilling99",
+        "ToastGamer",
+        "FriendlyNoob",
+        "MapleSyrup_GG",
+        "Starlight_Dev",
+        "CasualCarl"
+      ];
+
+      // funny 1-line steam reviews pool
+      const FUNNY_REVIEWS = [
+        '"10/10 my character clipped into the sun"',
+        '"pls add multiplayer"',
+        '"better than AAA games"',
+        '"i played for 40 hours and still dont know the controls"',
+        '"fell through the floor and found the secret void. 5 stars"',
+        '"runs at 12 fps on my toaster, GOTY"',
+        '"my cat walked on my keyboard and beat the final boss"',
+        '"dev actually reads bug reports?! based"',
+        '"refunded then rebought because the music slaps"',
+        '"needs more hats tbh"'
+      ];
+
+      // classic retro pop-up ad templates
+      const FAKE_AD_TEMPLATES = [
+        { title: "SYSTEM ALERT!", headline: "CONGRATS! YOU WON FREE RAM!", sub: "Click below to download 64GB DDR5 instantly!" },
+        { title: "HOT SINGLES.EXE", headline: "LOCAL GAME DEVS IN YOUR AREA!", sub: "They also haven't slept in 36 hours!" },
+        { title: "FREE ANTIVIRUS", headline: "YOUR PC HAS 4,209 VIRUSES!", sub: "Totally real scan results! Fix now!" },
+        { title: "CRYPTO_MOON.BAT", headline: "TURN $5 INTO $5,000,000!", sub: "Guaranteed by a guy on a forum!" }
+      ];
+
+      // persistent xor/base64 localstorage helper for best savings & preferences
+      const STORAGE_KEY = "lazydev_os_appdata_v1";
+      const XOR_SECRET = "L4ZY_D3V_1998";
+
+      function encodeAppData(obj) {
+        try {
+          const json = JSON.stringify(obj);
+          let xored = "";
+          for (let i = 0; i < json.length; i++) {
+            const code = json.charCodeAt(i) ^ XOR_SECRET.charCodeAt(i % XOR_SECRET.length);
+            xored += String.fromCharCode(code);
+          }
+          return btoa(xored);
+        } catch (err) {
+          return "";
+        }
+      }
+
+      function decodeAppData(encoded) {
+        try {
+          if (!encoded) return null;
+          const xored = atob(encoded);
+          let json = "";
+          for (let i = 0; i < xored.length; i++) {
+            const code = xored.charCodeAt(i) ^ XOR_SECRET.charCodeAt(i % XOR_SECRET.length);
+            json += String.fromCharCode(code);
+          }
+          return JSON.parse(json);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function loadPersistentData() {
+        const fallback = { peakNetWorth: 0, sfxEnabled: true };
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const decoded = decodeAppData(raw);
+          if (decoded && typeof decoded === "object") {
+            return {
+              peakNetWorth: Number(decoded.peakNetWorth) || 0,
+              sfxEnabled: decoded.sfxEnabled !== false
+            };
+          }
+        } catch (err) {
+          // ignore storage restrictions
+        }
+        return fallback;
+      }
+
+      function savePersistentData() {
+        try {
+          const payload = encodeAppData({
+            peakNetWorth: Math.floor(state.peakNetWorth),
+            sfxEnabled: state.sfxEnabled
+          });
+          localStorage.setItem(STORAGE_KEY, payload);
+        } catch (err) {
+          // ignore storage quota or privacy errors
+        }
+      }
+
+      const persisted = loadPersistentData();
+
+      // core game state
+      const state = {
+        mode: "STORY", // STORY | DESKTOP | MINIGAME
+        storyIndex: 0,
+        money: 0,
+        peakNetWorth: persisted.peakNetWorth,
+        sfxEnabled: persisted.sfxEnabled,
+        typing_power: 0.5,
+        new_game_cost: 0,
+        games: [], // { id, name, total_installs, active_players, rating, reviews }
+        openWindows: [], // ordered list of open app names (max 1 normally, max 2 with Second Monitor)
+        // shop upgrades
+        hasRgbChair: false,
+        hasSecondMonitor: false,
+        hasAutoCoder: false,
+        hasAutoMod: false,
+        // terminal sub-states
+        isNamingProject: false,
+        draftProjectName: "",
+        compilingGameId: null,
+        dev_progress: 0,
+        ideLines: [],
+        ideCurrentLineText: "",
+        ideTargetLine: "",
+        idePoolIndex: 0,
+        // mail & issue timer
+        mail_inbox: [], // { id, type: 'BUG'|'EXPLOITER'|'SPONSOR', sender, tone, text, action }
+        new_mail_arrived: false,
+        mailTimer: 0,
+        // random events state
+        eventTimer: 0,
+        streamerHypeRemaining: 0,
+        streamerName: "",
+        serverCrashActive: false,
+        serverCrashTimer: 10,
+        serverCrashProgress: 0,
+        // browser sub-view
+        browserView: "HOME", // 'HOME' | 'SHOP'
+        // multi-mode issue-fixing minigame state
+        minigameMailId: null,
+        minigameType: "TARGET", // 'TARGET' | 'TIMING' | 'GRID' | 'BAN_LIST'
+        hits_needed: 3,
+        banTargetUsername: "",
+        // mode 1: target lock
+        targetX: 50,
+        targetY: 40,
+        targetCycleElapsed: 0,
+        // mode 2: timing bar ("sync patch")
+        timingPos: 10,
+        timingDir: 1,
+        timingZoneStart: 38,
+        timingZoneWidth: 22,
+        // mode 3: 3x3 glitch node grid ("decrypt fix")
+        gridActiveCell: 0,
+        gridCycleElapsed: 0
+      };
+
+      // optional mail audio asset with clean web audio synth fallback
+      let mailAudioElement = null;
+      let audioCtx = null;
+
+      try {
+        mailAudioElement = new Audio("assets/mail.mp3");
+        mailAudioElement.preload = "auto";
+      } catch (err) {
+        mailAudioElement = null;
+      }
+
+      function playSynthBeep(freq, duration, type) {
+        if (!state.sfxEnabled) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type || "square";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (err) {
+          // silent fallback if audio blocked
+        }
+      }
+
+      function playMailSound() {
+        if (!state.sfxEnabled) return;
+        if (mailAudioElement) {
+          try {
+            mailAudioElement.currentTime = 0;
+            const playPromise = mailAudioElement.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+              playPromise.catch(function () {
+                playSynthBeep(880, 0.14, "square");
+                setTimeout(function () { playSynthBeep(1174, 0.18, "square"); }, 110);
+              });
+            }
+            return;
+          } catch (err) {
+            // fall back to synth
+          }
+        }
+        playSynthBeep(880, 0.14, "square");
+        setTimeout(function () { playSynthBeep(1174, 0.18, "square"); }, 110);
+      }
+
+      // fullscreen helper with graceful fallback
+      function requestGameFullscreen() {
+        try {
+          const el = document.documentElement;
+          if (!document.fullscreenElement && el.requestFullscreen) {
+            const p = el.requestFullscreen();
+            if (p && typeof p.catch === "function") {
+              p.catch(function () {
+                // gracefully stay in windowed viewport if browser blocks fullscreen
+              });
+            }
+          }
+        } catch (err) {
+          // ignore fullscreen errors
+        }
+      }
+
+      function toggleFullscreen() {
+        try {
+          if (document.fullscreenElement) {
+            if (document.exitFullscreen) {
+              document.exitFullscreen().catch(function () {});
+            }
+          } else {
+            requestGameFullscreen();
+          }
+        } catch (err) {
+          // ignore
+        }
+      }
+
+      // transient toast banner inside desktop
+      let toastTimeout = null;
+      function showToast(msg) {
+        const toast = document.getElementById("toast-msg");
+        toast.textContent = msg;
+        toast.style.display = "block";
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(function () {
+          toast.style.display = "none";
+        }, 2400);
+      }
+
+      // cached dom references
+      const storyScreen = document.getElementById("story-screen");
+      const storyText = document.getElementById("story-text");
+      const storyProgress = document.getElementById("story-progress");
+      const desktopScreen = document.getElementById("desktop-screen");
+
+      const bankBalanceEl = document.getElementById("bank-balance");
+      const statTypingEl = document.getElementById("stat-typing");
+      const statBestEl = document.getElementById("stat-best");
+      const statGearEl = document.getElementById("stat-gear");
+      const btnAudioToggle = document.getElementById("btn-audio-toggle");
+      const btnFullscreenToggle = document.getElementById("btn-fullscreen-toggle");
+      const workspaceEl = document.getElementById("workspace");
+
+      const btnNewProject = document.getElementById("btn-new-project");
+      const termStatusEl = document.getElementById("term-status");
+      const namingPanel = document.getElementById("naming-panel");
+      const projectNameText = document.getElementById("project-name-text");
+      const compilePanel = document.getElementById("compile-panel");
+      const compileGameName = document.getElementById("compile-game-name");
+      const compilePct = document.getElementById("compile-pct");
+      const compileBar = document.getElementById("compile-bar");
+      const ideEditorBody = document.getElementById("ide-editor-body");
+      const ideHelperHint = document.getElementById("ide-helper-hint");
+      const terminalGamesList = document.getElementById("terminal-games-list");
+
+      const steamContent = document.getElementById("steam-content");
+      const steamRevenueRate = document.getElementById("steam-revenue-rate");
+
+      const mailBadge = document.getElementById("mail-badge");
+      const mailCountEl = document.getElementById("mail-count");
+      const mailDrainWarning = document.getElementById("mail-drain-warning");
+      const mailListEl = document.getElementById("mail-list");
+
+      const btnBrowserBack = document.getElementById("btn-browser-back");
+      const browserUrl = document.getElementById("browser-url");
+      const browserHomeView = document.getElementById("browser-home-view");
+      const browserShopView = document.getElementById("browser-shop-view");
+      const shopTypingVal = document.getElementById("shop-typing-val");
+      const btnBuyKeyboard = document.getElementById("btn-buy-keyboard");
+      const btnBuyChair = document.getElementById("btn-buy-chair");
+      const btnBuyMonitor = document.getElementById("btn-buy-monitor");
+      const btnBuyAutocoder = document.getElementById("btn-buy-autocoder");
+      const btnBuyAutomod = document.getElementById("btn-buy-automod");
+
+      const streamerBanner = document.getElementById("streamer-banner");
+      const serverCrashModal = document.getElementById("server-crash-modal");
+      const crashTimerText = document.getElementById("crash-timer-text");
+      const crashBarFill = document.getElementById("crash-bar-fill");
+      const btnRebootServer = document.getElementById("btn-reboot-server");
+
+      const minigameOverlay = document.getElementById("minigame-overlay");
+      const minigameTitleEl = document.getElementById("minigame-title");
+      const minigameDescEl = document.getElementById("minigame-desc");
+      const minigameHitsEl = document.getElementById("minigame-hits");
+      const glitchTarget = document.getElementById("glitch-target");
+      const glitchInner = document.getElementById("glitch-inner");
+      const timingMinigame = document.getElementById("timing-minigame");
+      const timingTrack = document.getElementById("timing-track");
+      const timingZone = document.getElementById("timing-zone");
+      const timingMarker = document.getElementById("timing-marker");
+      const btnTimingLock = document.getElementById("btn-timing-lock");
+      const gridMinigame = document.getElementById("grid-minigame");
+      const decryptGrid = document.getElementById("decrypt-grid");
+      const banMinigame = document.getElementById("ban-minigame");
+      const banTargetNameEl = document.getElementById("ban-target-name");
+      const banPlayerListEl = document.getElementById("ban-player-list");
+
+      // advance story dialogue
+      function advanceStory() {
+        if (state.mode !== "STORY") return;
+        requestGameFullscreen();
+        playSynthBeep(520, 0.05, "square");
+
+        state.storyIndex += 1;
+        if (state.storyIndex < STORY_LINES.length) {
+          storyText.textContent = STORY_LINES[state.storyIndex];
+          storyProgress.textContent = (state.storyIndex + 1) + " / " + STORY_LINES.length;
+        } else {
+          state.mode = "DESKTOP";
+          storyScreen.style.display = "none";
+          desktopScreen.style.display = "flex";
+          renderAll();
+        }
+      }
+
+      storyScreen.addEventListener("click", advanceStory);
+
+      // open/close desktop apps (supports 2 side-by-side windows when Second Monitor is owned)
+      function isAppOpen(appName) {
+        return state.openWindows.indexOf(appName) !== -1;
+      }
+
+      function openApp(appName) {
+        if (state.mode !== "DESKTOP") return;
+        playSynthBeep(640, 0.05, "square");
+
+        const maxWindows = state.hasSecondMonitor ? 2 : 1;
+        if (!isAppOpen(appName)) {
+          if (state.openWindows.length >= maxWindows) {
+            state.openWindows.shift();
+          }
+          state.openWindows.push(appName);
+        }
+
+        if (appName === "MAIL") {
+          state.new_mail_arrived = false;
+        }
+
+        renderAll();
+      }
+
+      function closeApp(appName) {
+        playSynthBeep(380, 0.05, "square");
+        if (appName) {
+          state.openWindows = state.openWindows.filter(function (w) { return w !== appName; });
+        } else {
+          state.openWindows = [];
+        }
+        if (!isAppOpen("TERMINAL")) {
+          state.isNamingProject = false;
+          state.draftProjectName = "";
+        }
+        renderAll();
+      }
+
+      document.querySelectorAll(".taskbar-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const app = btn.getAttribute("data-app");
+          if (isAppOpen(app)) {
+            closeApp(app);
+          } else {
+            openApp(app);
+          }
+        });
+      });
+
+      document.querySelectorAll(".window-close").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const targetApp = btn.getAttribute("data-close");
+          closeApp(targetApp);
+        });
+      });
+
+      // top bar toggles
+      btnAudioToggle.addEventListener("click", function () {
+        state.sfxEnabled = !state.sfxEnabled;
+        savePersistentData();
+        renderTopBar();
+        if (state.sfxEnabled) playSynthBeep(700, 0.07, "square");
+      });
+
+      btnFullscreenToggle.addEventListener("click", function () {
+        toggleFullscreen();
+      });
+
+      // terminal: start naming a new project
+      btnNewProject.addEventListener("click", function () {
+        if (state.money < state.new_game_cost) return;
+        if (state.compilingGameId !== null) {
+          showToast("FINISH YOUR CURRENT UPDATE FIRST!");
+          return;
+        }
+        state.isNamingProject = true;
+        state.draftProjectName = "";
+        playSynthBeep(600, 0.06, "square");
+        renderTerminal();
+      });
+
+      document.getElementById("btn-confirm-name").addEventListener("click", publishNewProject);
+      document.getElementById("btn-cancel-name").addEventListener("click", function () {
+        state.isNamingProject = false;
+        state.draftProjectName = "";
+        renderTerminal();
+      });
+
+      function publishNewProject() {
+        const trimmed = state.draftProjectName.trim();
+        if (!trimmed) {
+          showToast("PLEASE ENTER A GAME NAME FIRST!");
+          return;
+        }
+        if (state.money < state.new_game_cost) return;
+
+        // deduct cost and scale next project cost
+        state.money -= state.new_game_cost;
+        if (state.new_game_cost === 0) {
+          state.new_game_cost = 2500;
+        } else {
+          state.new_game_cost *= 3;
+        }
+
+        const newGame = {
+          id: Date.now() + Math.random(),
+          name: trimmed,
+          total_installs: 1,
+          active_players: 20,
+          rating: 4.0,
+          reviews: [
+            '"10/10 my character clipped into the sun"',
+            '"just downloaded, looks promising!"'
+          ]
+        };
+        state.games.push(newGame);
+
+        state.isNamingProject = false;
+        state.draftProjectName = "";
+
+        playSynthBeep(780, 0.09, "square");
+        setTimeout(function () { playSynthBeep(1040, 0.12, "square"); }, 80);
+        showToast("LAUNCHED: " + newGame.name + "!");
+        renderAll();
+      }
+
+      // terminal: start & advance game update with live fake ide code
+      function pickNextIdeLine() {
+        const idx = state.idePoolIndex % FAKE_IDE_LINES.length;
+        state.idePoolIndex += 1;
+        return FAKE_IDE_LINES[idx];
+      }
+
+      function startCompileUpdate(gameId) {
+        if (state.isNamingProject || state.compilingGameId !== null) return;
+        state.compilingGameId = gameId;
+        state.dev_progress = 0;
+        state.ideLines = ["// initializing update build..."];
+        state.ideCurrentLineText = "";
+        state.idePoolIndex = Math.floor(Math.random() * FAKE_IDE_LINES.length);
+        state.ideTargetLine = pickNextIdeLine();
+        playSynthBeep(560, 0.06, "square");
+        renderTerminal();
+      }
+
+      function advanceIdeTyping(charCount) {
+        let remaining = Math.max(1, Math.floor(charCount));
+        while (remaining > 0) {
+          if (!state.ideTargetLine) {
+            state.ideTargetLine = pickNextIdeLine();
+          }
+          const needed = state.ideTargetLine.length - state.ideCurrentLineText.length;
+          if (remaining >= needed) {
+            state.ideLines.push(state.ideTargetLine);
+            if (state.ideLines.length > 40) {
+              state.ideLines.shift();
+            }
+            remaining -= needed;
+            state.ideCurrentLineText = "";
+            state.ideTargetLine = pickNextIdeLine();
+          } else {
+            const nextLen = state.ideCurrentLineText.length + remaining;
+            state.ideCurrentLineText = state.ideTargetLine.slice(0, nextLen);
+            remaining = 0;
+          }
+        }
+      }
+
+      function advanceCompileProgress(customStep) {
+        if (state.compilingGameId === null) return;
+        const targetGame = state.games.find(function (g) { return g.id === state.compilingGameId; });
+        if (!targetGame) {
+          state.compilingGameId = null;
+          state.dev_progress = 0;
+          renderTerminal();
+          return;
+        }
+
+        const step = typeof customStep === "number" ? customStep : state.typing_power;
+        state.dev_progress += step;
+        advanceIdeTyping(step * 14);
+        if (typeof customStep !== "number") {
+          playSynthBeep(320 + Math.min(state.dev_progress * 4, 420), 0.03, "square");
+        }
+
+        if (state.dev_progress >= 100) {
+          targetGame.active_players += 40;
+          targetGame.rating = Math.min(5.0, (targetGame.rating || 4.0) + 0.3);
+          const randomReview = FUNNY_REVIEWS[Math.floor(Math.random() * FUNNY_REVIEWS.length)];
+          targetGame.reviews.unshift(randomReview);
+          if (targetGame.reviews.length > 6) targetGame.reviews.pop();
+
+          state.dev_progress = 0;
+          state.compilingGameId = null;
+          state.ideLines = [];
+          state.ideCurrentLineText = "";
+          playSynthBeep(880, 0.09, "square");
+          setTimeout(function () { playSynthBeep(1180, 0.14, "square"); }, 90);
+          showToast("UPDATE RELEASED! +40 PLAYERS & RATING UP!");
+        }
+        renderTerminal();
+      }
+
+      document.getElementById("btn-mobile-mash").addEventListener("click", function () {
+        advanceCompileProgress();
+      });
+
+      // browser navigation & upgrades
+      document.getElementById("btn-open-lazybay").addEventListener("click", function () {
+        state.browserView = "SHOP";
+        playSynthBeep(620, 0.05, "square");
+        renderBrowser();
+      });
+
+      btnBrowserBack.addEventListener("click", function () {
+        state.browserView = "HOME";
+        playSynthBeep(480, 0.05, "square");
+        renderBrowser();
+      });
+
+      btnBuyKeyboard.addEventListener("click", function () {
+        if (state.money < 500) {
+          showToast("NOT ENOUGH MONEY! NEED $500.");
+          return;
+        }
+        state.money -= 500;
+        state.typing_power *= 2;
+        playSynthBeep(760, 0.08, "square");
+        setTimeout(function () { playSynthBeep(1120, 0.14, "square"); }, 80);
+        showToast("BOUGHT MECHANICAL KEYBOARD! WORK SPEED: " + state.typing_power + "x");
+        renderAll();
+      });
+
+      btnBuyChair.addEventListener("click", function () {
+        if (state.hasRgbChair || state.money < 800) return;
+        state.money -= 800;
+        state.hasRgbChair = true;
+        document.body.classList.add("has-rgb-chair");
+        playSynthBeep(760, 0.08, "square");
+        setTimeout(function () { playSynthBeep(1120, 0.14, "square"); }, 80);
+        showToast("EQUIPPED RGB GAMING CHAIR! PRO GAMER POSTURE!");
+        renderAll();
+      });
+
+      btnBuyMonitor.addEventListener("click", function () {
+        if (state.hasSecondMonitor || state.money < 1200) return;
+        state.money -= 1200;
+        state.hasSecondMonitor = true;
+        playSynthBeep(760, 0.08, "square");
+        setTimeout(function () { playSynthBeep(1120, 0.14, "square"); }, 80);
+        showToast("INSTALLED SECOND MONITOR! OPEN 2 APPS SIDE-BY-SIDE!");
+        renderAll();
+      });
+
+      btnBuyAutocoder.addEventListener("click", function () {
+        if (state.hasAutoCoder || state.money < 2000) return;
+        state.money -= 2000;
+        state.hasAutoCoder = true;
+        playSynthBeep(760, 0.08, "square");
+        setTimeout(function () { playSynthBeep(1120, 0.14, "square"); }, 80);
+        showToast("HIRED AUTO-CODER BOT! UPDATES TICK AUTOMATICALLY!");
+        renderAll();
+      });
+
+      btnBuyAutomod.addEventListener("click", function () {
+        if (state.hasAutoMod || state.money < 3500) return;
+        state.money -= 3500;
+        state.hasAutoMod = true;
+        playSynthBeep(760, 0.08, "square");
+        setTimeout(function () { playSynthBeep(1120, 0.14, "square"); }, 80);
+        showToast("INSTALLED AUTO-MOD SCRIPT! CHEATERS BANNED AUTOMATICALLY!");
+        renderAll();
+      });
+
+      // mail issue generator (every 25s when >= 1 game exists, up to 5 items)
+      function spawnMailIssue() {
+        if (state.games.length < 1 || state.mail_inbox.length >= 5) return;
+
+        const template = PLAYER_EMAIL_TEMPLATES[Math.floor(Math.random() * PLAYER_EMAIL_TEMPLATES.length)];
+        let targetUsername = "";
+        let formattedText = template.text;
+
+        if (template.type === "EXPLOITER") {
+          targetUsername = CHEATER_NAMES_POOL[Math.floor(Math.random() * CHEATER_NAMES_POOL.length)];
+          formattedText = template.text.replace("{target}", targetUsername);
+        }
+
+        // auto-moderator script intercepts cheaters automatically
+        if (template.type === "EXPLOITER" && state.hasAutoMod) {
+          state.money += 50;
+          playSynthBeep(960, 0.07, "square");
+          showToast("AUTO-MOD BANNED " + targetUsername + "! +$50");
+          renderTaskbar();
+          return;
+        }
+
+        const issue = {
+          id: Date.now() + Math.random(),
+          type: template.type,
+          sender: template.sender,
+          tone: template.tone,
+          text: formattedText,
+          action: template.action,
+          targetUsername: targetUsername
+        };
+
+        state.mail_inbox.push(issue);
+        state.new_mail_arrived = true;
+        playMailSound();
+        showToast("NEW EMAIL FROM " + issue.sender.toUpperCase() + "!");
+        renderTaskbar();
+        if (isAppOpen("MAIL")) {
+          state.new_mail_arrived = false;
+          renderMail();
+        }
+      }
+
+      // handle sponsor / scam email acceptance or dismissal
+      function handleSponsorAccept(mailId) {
+        state.mail_inbox = state.mail_inbox.filter(function (item) { return item.id !== mailId; });
+        state.money += 300;
+        state.games.forEach(function (g) {
+          g.active_players = Math.max(1, g.active_players - 20);
+          g.rating = Math.max(1.0, (g.rating || 4.0) - 0.25);
+        });
+        playSynthBeep(680, 0.08, "square");
+        showToast("SPONSOR DEAL ACCEPTED! +$300 (-20 PLAYERS)");
+        renderAll();
+      }
+
+      function dismissMailItem(mailId) {
+        state.mail_inbox = state.mail_inbox.filter(function (item) { return item.id !== mailId; });
+        playSynthBeep(400, 0.05, "square");
+        renderAll();
+      }
+
+      // random desktop events: streamer hype, server crash, fake ad popups
+      function triggerRandomDesktopEvent() {
+        if (state.games.length < 1) return;
+        const roll = Math.random();
+
+        if (roll < 0.36 && state.streamerHypeRemaining <= 0) {
+          const streamers = ["BigStreamer99", "xQC_Clone", "PewDieDev", "PixelQueenLive"];
+          state.streamerName = streamers[Math.floor(Math.random() * streamers.length)];
+          state.streamerHypeRemaining = 30;
+          playSynthBeep(880, 0.1, "square");
+          setTimeout(function () { playSynthBeep(1320, 0.15, "square"); }, 90);
+          showToast(state.streamerName.toUpperCase() + " IS PLAYING YOUR GAME LIVE!");
+        } else if (roll < 0.68 && !state.serverCrashActive) {
+          state.serverCrashActive = true;
+          state.serverCrashTimer = 10;
+          state.serverCrashProgress = 0;
+          serverCrashModal.style.display = "flex";
+          updateServerCrashDOM();
+          playSynthBeep(220, 0.2, "sawtooth");
+        } else {
+          spawnFakeAdPopup();
+        }
+      }
+
+      function spawnFakeAdPopup() {
+        const template = FAKE_AD_TEMPLATES[Math.floor(Math.random() * FAKE_AD_TEMPLATES.length)];
+        const adEl = document.createElement("div");
+        adEl.className = "fake-ad-popup";
+        const leftPct = 10 + Math.random() * 52;
+        const topPct = 14 + Math.random() * 48;
+        adEl.style.left = leftPct + "%";
+        adEl.style.top = topPct + "%";
+
+        adEl.innerHTML =
+          '<div class="fake-ad-title">' +
+            "<span>" + escapeHtml(template.title) + "</span>" +
+            '<button type="button" class="fake-ad-close">[X]</button>' +
+          "</div>" +
+          '<div class="fake-ad-body">' +
+            "<strong>" + escapeHtml(template.headline) + "</strong>" +
+            '<div style="font-size: 0.9em; color: #99d6e6;">' + escapeHtml(template.sub) + "</div>" +
+            '<button type="button" class="fake-ad-bait" style="border-color: #00e5ff; color: #00e5ff; font-size: 0.9em;">CLAIM NOW!</button>' +
+          "</div>";
+
+        adEl.querySelector(".fake-ad-close").addEventListener("click", function () {
+          playSynthBeep(500, 0.04, "square");
+          adEl.remove();
+        });
+
+        adEl.querySelector(".fake-ad-bait").addEventListener("click", function () {
+          playSynthBeep(180, 0.12, "sawtooth");
+          showToast("NICE TRY! CLICK THE TINY [X] TO CLOSE ADS!");
+          spawnFakeAdPopup();
+        });
+
+        document.body.appendChild(adEl);
+        playSynthBeep(740, 0.06, "square");
+      }
+
+      function boostServerReboot() {
+        if (!state.serverCrashActive) return;
+        state.serverCrashProgress += 16;
+        playSynthBeep(440 + state.serverCrashProgress * 4, 0.04, "square");
+        if (state.serverCrashProgress >= 100) {
+          state.serverCrashActive = false;
+          serverCrashModal.style.display = "none";
+          playSynthBeep(980, 0.1, "square");
+          showToast("SERVERS STABILIZED! NO PLAYERS LOST!");
+        } else {
+          updateServerCrashDOM();
+        }
+      }
+
+      function updateServerCrashDOM() {
+        crashTimerText.textContent = Math.max(0, state.serverCrashTimer).toFixed(1) + "s";
+        crashBarFill.style.width = Math.min(100, state.serverCrashProgress) + "%";
+      }
+
+      btnRebootServer.addEventListener("click", boostServerReboot);
+
+      // multi-mode minigame logic (target lock, sync patch timing bar, decrypt fix 3x3 grid, ban lookup)
+      function completeMinigameSuccess() {
+        const resolvedMail = state.mail_inbox.find(function (item) {
+          return item.id === state.minigameMailId;
+        });
+
+        state.mail_inbox = state.mail_inbox.filter(function (item) {
+          return item.id !== state.minigameMailId;
+        });
+        state.money += 50;
+
+        // fixing bugs raises star rating across games
+        if (resolvedMail && resolvedMail.type === "BUG") {
+          state.games.forEach(function (g) {
+            g.rating = Math.min(5.0, (g.rating || 4.0) + 0.2);
+          });
+        }
+
+        state.minigameMailId = null;
+        state.mode = "DESKTOP";
+        minigameOverlay.style.display = "none";
+        glitchTarget.style.display = "none";
+        timingMinigame.style.display = "none";
+        gridMinigame.style.display = "none";
+        banMinigame.style.display = "none";
+
+        playSynthBeep(1040, 0.1, "square");
+        setTimeout(function () { playSynthBeep(1320, 0.15, "square"); }, 90);
+        if (resolvedMail && resolvedMail.type === "EXPLOITER") {
+          showToast("BANNED " + (resolvedMail.targetUsername || "CHEATER") + "! +$50 EARNED!");
+        } else {
+          showToast("ISSUE FIXED! +$50 EARNED & RATING BOOSTED!");
+        }
+        renderAll();
+      }
+
+      function failBanLookup(wrongUsername) {
+        // penalty for banning an innocent player: lose active players and drop star rating slightly
+        state.games.forEach(function (g) {
+          g.active_players = Math.max(1, g.active_players - 15);
+          g.rating = Math.max(1.0, (g.rating || 4.0) - 0.2);
+          g.reviews.unshift('"dev falsely banned ' + wrongUsername + ' smh 1/5"');
+          if (g.reviews.length > 6) g.reviews.pop();
+        });
+
+        state.minigameMailId = null;
+        state.mode = "DESKTOP";
+        minigameOverlay.style.display = "none";
+        banMinigame.style.display = "none";
+
+        playSynthBeep(160, 0.25, "sawtooth");
+        showToast("WRONG PLAYER BANNED (" + wrongUsername + ")! LOST PLAYERS & RATING!");
+        renderAll();
+      }
+
+      function buildBanPlayerList(targetUsername) {
+        banTargetNameEl.textContent = targetUsername;
+        banPlayerListEl.innerHTML = "";
+
+        // pick 9 innocent decoys (including close lookalikes) + the 1 real cheater
+        const shuffledDecoys = INNOCENT_DECOY_NAMES
+          .filter(function (name) { return name !== targetUsername; })
+          .sort(function () { return Math.random() - 0.5; })
+          .slice(0, 9);
+
+        const lobbyPlayers = shuffledDecoys.concat([targetUsername]).sort(function () {
+          return Math.random() - 0.5;
+        });
+
+        lobbyPlayers.forEach(function (playerName) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "ban-player-btn";
+          btn.textContent = playerName;
+          btn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            if (state.mode !== "MINIGAME" || state.minigameType !== "BAN_LIST") return;
+            if (playerName === targetUsername) {
+              completeMinigameSuccess();
+            } else {
+              failBanLookup(playerName);
+            }
+          });
+          banPlayerListEl.appendChild(btn);
+        });
+      }
+
+      function registerMinigameHit() {
+        state.hits_needed -= 1;
+        playSynthBeep(920, 0.08, "square");
+        if (state.hits_needed <= 0) {
+          completeMinigameSuccess();
+          return;
+        }
+        minigameHitsEl.textContent = String(state.hits_needed);
+
+        if (state.minigameType === "TARGET") {
+          relocateGlitchTarget();
+        } else if (state.minigameType === "TIMING") {
+          shiftTimingZone();
+        } else if (state.minigameType === "GRID") {
+          relocateGridNode();
+        }
+      }
+
+      // mode 1: target lock helpers
+      function relocateGlitchTarget() {
+        state.targetX = 20 + Math.random() * 60;
+        state.targetY = 24 + Math.random() * 42;
+        state.targetCycleElapsed = 0;
+        updateGlitchTargetDOM();
+      }
+
+      function updateGlitchTargetDOM() {
+        glitchTarget.style.left = state.targetX + "%";
+        glitchTarget.style.top = state.targetY + "%";
+        const ratio = Math.max(0, 1 - state.targetCycleElapsed / 1.3);
+        glitchInner.style.transform = "scale(" + ratio.toFixed(3) + ")";
+      }
+
+      // mode 2: timing bar ("sync patch") helpers
+      function shiftTimingZone() {
+        state.timingZoneWidth = 18 + Math.random() * 8;
+        state.timingZoneStart = 12 + Math.random() * (76 - state.timingZoneWidth);
+        updateTimingBarDOM();
+      }
+
+      function updateTimingBarDOM() {
+        timingZone.style.left = state.timingZoneStart + "%";
+        timingZone.style.width = state.timingZoneWidth + "%";
+        timingMarker.style.left = state.timingPos + "%";
+      }
+
+      function attemptTimingLock() {
+        if (state.mode !== "MINIGAME" || state.minigameType !== "TIMING") return;
+        const zoneEnd = state.timingZoneStart + state.timingZoneWidth;
+        if (state.timingPos >= state.timingZoneStart && state.timingPos <= zoneEnd) {
+          registerMinigameHit();
+        } else {
+          playSynthBeep(190, 0.14, "sawtooth");
+          timingTrack.classList.add("miss-flash");
+          setTimeout(function () {
+            timingTrack.classList.remove("miss-flash");
+          }, 180);
+          shiftTimingZone();
+        }
+      }
+
+      // mode 3: 3x3 glitch node grid ("decrypt fix") helpers
+      function buildDecryptGrid() {
+        decryptGrid.innerHTML = "";
+        for (let i = 0; i < 9; i++) {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "decrypt-node";
+          cell.setAttribute("data-cell", String(i));
+          cell.textContent = "[OK]";
+          cell.addEventListener("pointerdown", function (e) {
+            e.stopPropagation();
+            if (state.mode !== "MINIGAME" || state.minigameType !== "GRID") return;
+            if (i === state.gridActiveCell) {
+              registerMinigameHit();
+            } else {
+              playSynthBeep(190, 0.12, "sawtooth");
+              relocateGridNode();
+            }
+          });
+          decryptGrid.appendChild(cell);
+        }
+      }
+
+      function relocateGridNode() {
+        let nextCell = Math.floor(Math.random() * 9);
+        if (nextCell === state.gridActiveCell) {
+          nextCell = (nextCell + 1) % 9;
+        }
+        state.gridActiveCell = nextCell;
+        state.gridCycleElapsed = 0;
+        updateDecryptGridDOM();
+      }
+
+      function updateDecryptGridDOM() {
+        const nodes = decryptGrid.querySelectorAll(".decrypt-node");
+        nodes.forEach(function (node, idx) {
+          if (idx === state.gridActiveCell) {
+            node.classList.add("active-glitch");
+            node.textContent = "!ERR!";
+          } else {
+            node.classList.remove("active-glitch");
+            node.textContent = "[OK]";
+          }
+        });
+      }
+
+      function startGlitchHunter(mailId) {
+        const mailItem = state.mail_inbox.find(function (item) {
+          return item.id === mailId;
+        });
+
+        state.mode = "MINIGAME";
+        state.minigameMailId = mailId;
+
+        glitchTarget.style.display = "none";
+        timingMinigame.style.display = "none";
+        gridMinigame.style.display = "none";
+        banMinigame.style.display = "none";
+        minigameOverlay.style.display = "block";
+
+        // cheater reports launch the dedicated Ban Hammer player lookup minigame
+        if (mailItem && mailItem.type === "EXPLOITER") {
+          const targetName = mailItem.targetUsername || CHEATER_NAMES_POOL[0];
+          state.minigameType = "BAN_LIST";
+          state.banTargetUsername = targetName;
+          state.hits_needed = 1;
+          minigameHitsEl.textContent = "1";
+          minigameTitleEl.textContent = "BAN HAMMER // PLAYER LOOKUP";
+          minigameDescEl.textContent = "Find and click the exact cheater username in the server lobby list!";
+          banMinigame.style.display = "flex";
+          buildBanPlayerList(targetName);
+          playSynthBeep(420, 0.08, "sawtooth");
+          return;
+        }
+
+        const modes = ["TARGET", "TIMING", "GRID"];
+        const chosenMode = modes[Math.floor(Math.random() * modes.length)];
+        state.minigameType = chosenMode;
+        state.hits_needed = 3;
+        minigameHitsEl.textContent = "3";
+
+        if (chosenMode === "TARGET") {
+          minigameTitleEl.textContent = "TARGET LOCK";
+          minigameDescEl.textContent = "Click inside the shrinking target 3 times before it jumps!";
+          glitchTarget.style.display = "flex";
+          relocateGlitchTarget();
+        } else if (chosenMode === "TIMING") {
+          minigameTitleEl.textContent = "SYNC PATCH";
+          minigameDescEl.textContent = "Click or press SPACE when the moving line is inside the green zone!";
+          state.timingPos = 8;
+          state.timingDir = 1;
+          timingMinigame.style.display = "flex";
+          shiftTimingZone();
+        } else {
+          minigameTitleEl.textContent = "DECRYPT FIX";
+          minigameDescEl.textContent = "Click the flashing red !ERR! node before it jumps to another slot!";
+          gridMinigame.style.display = "flex";
+          buildDecryptGrid();
+          relocateGridNode();
+        }
+
+        playSynthBeep(500, 0.08, "sawtooth");
+      }
+
+      glitchTarget.addEventListener("pointerdown", function (e) {
+        e.stopPropagation();
+        if (state.mode !== "MINIGAME" || state.minigameType !== "TARGET") return;
+        registerMinigameHit();
+      });
+
+      timingTrack.addEventListener("pointerdown", function (e) {
+        e.stopPropagation();
+        attemptTimingLock();
+      });
+
+      btnTimingLock.addEventListener("pointerdown", function (e) {
+        e.stopPropagation();
+        attemptTimingLock();
+      });
+
+      // global keyboard handling (strictly NO T/S/M/B app opening shortcuts)
+      window.addEventListener("keydown", function (e) {
+        if (state.mode === "STORY") {
+          if (e.code === "Space" || e.key === " ") {
+            e.preventDefault();
+            advanceStory();
+          }
+          return;
+        }
+
+        if (state.mode === "MINIGAME") {
+          if (state.minigameType === "TIMING" && (e.code === "Space" || e.key === " ")) {
+            e.preventDefault();
+            if (!e.repeat) attemptTimingLock();
+          }
+          return;
+        }
+
+        if (state.serverCrashActive && (e.code === "Space" || e.key === " ")) {
+          e.preventDefault();
+          if (!e.repeat) boostServerReboot();
+          return;
+        }
+
+        // if terminal is open and naming a project, handle normal text input
+        if (isAppOpen("TERMINAL") && state.isNamingProject) {
+          if (e.key === "Backspace") {
+            e.preventDefault();
+            state.draftProjectName = state.draftProjectName.slice(0, -1);
+            renderTerminal();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            publishNewProject();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            state.isNamingProject = false;
+            state.draftProjectName = "";
+            renderTerminal();
+          } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if (state.draftProjectName.length < 28) {
+              state.draftProjectName += e.key;
+              playSynthBeep(480, 0.02, "square");
+              renderTerminal();
+            }
+          }
+          return;
+        }
+
+        // if terminal is open and compiling an update, mashing keys increases dev_progress
+        if (isAppOpen("TERMINAL") && state.compilingGameId !== null) {
+          if (!e.repeat && e.key !== "Escape") {
+            advanceCompileProgress();
+          }
+        }
+      });
+
+      // ui rendering functions
+      function renderTopBar() {
+        statTypingEl.textContent = "WORK SPEED: " + state.typing_power + "x";
+        statBestEl.textContent = "BEST SAVINGS: $" + Math.floor(state.peakNetWorth).toLocaleString();
+        btnAudioToggle.textContent = state.sfxEnabled ? "SOUND: ON" : "SOUND: OFF";
+
+        const gearList = [];
+        if (state.hasRgbChair) gearList.push("RGB CHAIR");
+        if (state.hasSecondMonitor) gearList.push("2X MONITOR");
+        if (state.hasAutoCoder) gearList.push("AUTO-BOT");
+        if (state.hasAutoMod) gearList.push("AUTO-MOD");
+
+        if (gearList.length > 0) {
+          statGearEl.style.display = "inline-block";
+          statGearEl.textContent = "GEAR: " + gearList.join(" + ");
+        } else {
+          statGearEl.style.display = "none";
+        }
+      }
+
+      function renderTaskbar() {
+        bankBalanceEl.textContent = "MONEY: $" + state.money.toFixed(2);
+
+        document.querySelectorAll(".taskbar-btn").forEach(function (btn) {
+          const app = btn.getAttribute("data-app");
+          if (isAppOpen(app)) {
+            btn.classList.add("open-app");
+          } else {
+            btn.classList.remove("open-app");
+          }
+        });
+
+        if (state.new_mail_arrived || state.mail_inbox.length > 0) {
+          mailBadge.style.display = "inline-block";
+          mailBadge.textContent = state.mail_inbox.length > 0 ? String(state.mail_inbox.length) : "!";
+        } else {
+          mailBadge.style.display = "none";
+        }
+      }
+
+      function renderWindowsVisibility() {
+        if (state.hasSecondMonitor && state.openWindows.length > 1) {
+          workspaceEl.classList.add("dual-mode");
+        } else {
+          workspaceEl.classList.remove("dual-mode");
+        }
+
+        ["TERMINAL", "STEAM", "MAIL", "BROWSER"].forEach(function (appName) {
+          const win = document.getElementById("win-" + appName);
+          if (isAppOpen(appName)) {
+            win.classList.add("active");
+          } else {
+            win.classList.remove("active");
+          }
+        });
+      }
+
+      function highlightCodeLine(rawLine) {
+        const escaped = escapeHtml(rawLine);
+        if (escaped.trim().startsWith("//")) {
+          return '<span class="tok-cmt">' + escaped + "</span>";
+        }
+        const commentIdx = escaped.indexOf("//");
+        let codePart = commentIdx >= 0 ? escaped.slice(0, commentIdx) : escaped;
+        const commentPart = commentIdx >= 0 ? '<span class="tok-cmt">' + escaped.slice(commentIdx) + "</span>" : "";
+
+        codePart = codePart
+          .replace(/(&quot;.*?&quot;|'.*?')/g, '<span class="tok-str">$1</span>')
+          .replace(/\b(const|let|var|if|else|while|for|function|return|import|from)\b/g, '<span class="tok-kw">$1</span>')
+          .replace(/\b(\d+(\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+
+        return codePart + commentPart;
+      }
+
+      function renderIdeEditor() {
+        const allLines = state.ideLines.slice();
+        const activeText = state.ideCurrentLineText;
+        let html = "";
+
+        for (let i = 0; i < allLines.length; i++) {
+          html +=
+            '<div class="ide-line">' +
+              '<span class="ide-ln">' + (i + 1) + "</span>" +
+              '<span class="ide-code">' + highlightCodeLine(allLines[i]) + "</span>" +
+            "</div>";
+        }
+
+        html +=
+          '<div class="ide-line">' +
+            '<span class="ide-ln">' + (allLines.length + 1) + "</span>" +
+            '<span class="ide-code">' + highlightCodeLine(activeText) + '<span style="color: var(--green-main);">█</span></span>' +
+          "</div>";
+
+        ideEditorBody.innerHTML = html;
+        ideEditorBody.scrollTop = ideEditorBody.scrollHeight;
+      }
+
+      function renderTerminal() {
+        btnNewProject.textContent = "+ CREATE NEW GAME ($" + state.new_game_cost.toLocaleString() + ")";
+        btnNewProject.disabled = state.money < state.new_game_cost || state.isNamingProject || state.compilingGameId !== null;
+
+        if (state.isNamingProject) {
+          termStatusEl.textContent = "SETTING UP NEW GAME...";
+          namingPanel.style.display = "flex";
+          projectNameText.textContent = state.draftProjectName;
+        } else {
+          namingPanel.style.display = "none";
+        }
+
+        if (state.compilingGameId !== null) {
+          const game = state.games.find(function (g) { return g.id === state.compilingGameId; });
+          if (game) {
+            termStatusEl.textContent = "WRITING UPDATE CODE - MASH KEYS!";
+            compilePanel.style.display = "flex";
+            compileGameName.textContent = game.name;
+            const pct = Math.min(100, state.dev_progress);
+            compilePct.textContent = pct.toFixed(1) + "%";
+            compileBar.style.width = pct + "%";
+            ideHelperHint.textContent = state.hasAutoCoder
+              ? "AUTO-BOT ACTIVE + MASH KEYS!"
+              : "MASH ANY KEY TO WRITE CODE";
+            renderIdeEditor();
+          }
+        } else {
+          compilePanel.style.display = "none";
+          if (!state.isNamingProject) {
+            termStatusEl.textContent = "READY TO MAKE A GAME";
+          }
+        }
+
+        if (state.games.length === 0) {
+          terminalGamesList.innerHTML = '<div style="color: var(--green-dim);">No games released yet. Click + CREATE NEW GAME to start!</div>';
+          return;
+        }
+
+        terminalGamesList.innerHTML = "";
+        state.games.forEach(function (game) {
+          const row = document.createElement("div");
+          row.className = "project-row";
+
+          const info = document.createElement("div");
+          info.innerHTML =
+            "<strong>" + escapeHtml(game.name) + "</strong>" +
+            '<div style="font-size: 0.9em; color: var(--green-dim);">PLAYERS ONLINE: ' +
+            Math.floor(game.active_players) + " | TOTAL DOWNLOADS: " + Math.floor(game.total_installs) + "</div>";
+
+          const compileBtn = document.createElement("button");
+          compileBtn.type = "button";
+          compileBtn.textContent = "WORK ON UPDATE: " + game.name;
+          compileBtn.disabled = state.isNamingProject || state.compilingGameId !== null;
+          compileBtn.addEventListener("click", function () {
+            startCompileUpdate(game.id);
+          });
+
+          row.appendChild(info);
+          row.appendChild(compileBtn);
+          terminalGamesList.appendChild(row);
+        });
+      }
+
+      function renderSteam() {
+        let totalActive = 0;
+        state.games.forEach(function (g) {
+          totalActive += g.active_players;
+        });
+        const incomePerSec = totalActive * 0.05;
+        steamRevenueRate.textContent = "EARNING: $" + incomePerSec.toFixed(2) + "/sec";
+
+        if (state.games.length === 0) {
+          steamContent.innerHTML =
+            '<div style="padding: 2rem; text-align: center; border: 1px dashed var(--green-dim); color: var(--green-dim);">' +
+            "NO GAMES RELEASED YET. OPEN STUDIO TO LAUNCH YOUR FIRST GAME!" +
+            "</div>";
+          return;
+        }
+
+        const grid = document.createElement("div");
+        grid.className = "steam-grid";
+
+        state.games.forEach(function (game) {
+          const card = document.createElement("div");
+          card.className = "steam-card";
+
+          const ratingVal = (game.rating || 4.0).toFixed(1);
+          const reviewsHtml = (game.reviews || [])
+            .map(function (rev) {
+              return '<div class="review-line">' + escapeHtml(rev) + "</div>";
+            })
+            .join("");
+
+          card.innerHTML =
+            '<div class="steam-card-header">' +
+              "<h3>" + escapeHtml(game.name) + "</h3>" +
+              '<span class="star-badge">' + ratingVal + " ★</span>" +
+            "</div>" +
+            "<div>Total Downloads: <strong>" + Math.floor(game.total_installs).toLocaleString() + "</strong></div>" +
+            "<div>Players Online: <strong>" + Math.floor(game.active_players).toLocaleString() + "</strong></div>" +
+            '<div style="font-size: 0.85em; color: var(--green-dim); margin-top: 0.2rem;">RECENT PLAYER REVIEWS:</div>' +
+            '<div class="review-feed">' + reviewsHtml + "</div>";
+          grid.appendChild(card);
+        });
+
+        steamContent.innerHTML = "";
+        steamContent.appendChild(grid);
+      }
+
+      function renderMail() {
+        mailCountEl.textContent = String(state.mail_inbox.length);
+        mailDrainWarning.style.display = state.mail_inbox.length > 2 ? "block" : "none";
+
+        if (state.mail_inbox.length === 0) {
+          mailListEl.innerHTML =
+            '<div style="padding: 1.5rem; text-align: center; border: 1px dashed var(--green-dim); color: var(--green-dim);">' +
+            "INBOX EMPTY. PLAYERS ARE HAPPY AND NO NEW REPORTS HAVE ARRIVED!" +
+            "</div>";
+          return;
+        }
+
+        mailListEl.innerHTML = "";
+        state.mail_inbox.forEach(function (item) {
+          const row = document.createElement("div");
+          row.className = "mail-item";
+
+          const left = document.createElement("div");
+          left.className = "mail-details";
+          let tagClass = "mail-tag";
+          if (item.type === "EXPLOITER") tagClass = "mail-tag exploiter";
+          if (item.type === "SPONSOR") tagClass = "mail-tag sponsor";
+
+          const senderAddr = item.sender || "player@devmail.com";
+          const toneLabel = item.tone ? "[" + item.tone + "]" : "";
+
+          left.innerHTML =
+            '<div class="mail-header-line">' +
+              '<span class="' + tagClass + '">' + escapeHtml(item.type) + "</span>" +
+              '<span class="mail-sender">From: ' + escapeHtml(senderAddr) + "</span>" +
+              '<span class="mail-tone">' + escapeHtml(toneLabel) + "</span>" +
+            "</div>" +
+            '<div class="mail-body-text">"' + escapeHtml(item.text) + '"</div>';
+
+          const btnGroup = document.createElement("div");
+          btnGroup.style.display = "flex";
+          btnGroup.style.gap = "0.45rem";
+          btnGroup.style.flexWrap = "wrap";
+
+          const actionBtn = document.createElement("button");
+          actionBtn.type = "button";
+          actionBtn.textContent = item.action;
+          actionBtn.addEventListener("click", function () {
+            if (item.type === "SPONSOR") {
+              handleSponsorAccept(item.id);
+            } else {
+              startGlitchHunter(item.id);
+            }
+          });
+          btnGroup.appendChild(actionBtn);
+
+          if (item.type === "SPONSOR") {
+            const declineBtn = document.createElement("button");
+            declineBtn.type = "button";
+            declineBtn.textContent = "DECLINE";
+            declineBtn.addEventListener("click", function () {
+              dismissMailItem(item.id);
+            });
+            btnGroup.appendChild(declineBtn);
+          }
+
+          row.appendChild(left);
+          row.appendChild(btnGroup);
+          mailListEl.appendChild(row);
+        });
+      }
+
+      function renderBrowser() {
+        if (state.browserView === "HOME") {
+          browserUrl.textContent = "http://home.lazydev.local";
+          btnBrowserBack.disabled = true;
+          browserHomeView.style.display = "flex";
+          browserShopView.style.display = "none";
+        } else {
+          browserUrl.textContent = "http://www.lazybay.com/shop";
+          btnBrowserBack.disabled = false;
+          browserHomeView.style.display = "none";
+          browserShopView.style.display = "flex";
+          shopTypingVal.textContent = state.typing_power + "x";
+          btnBuyKeyboard.disabled = state.money < 500;
+
+          btnBuyChair.textContent = state.hasRgbChair ? "OWNED" : "BUY ($800)";
+          btnBuyChair.disabled = state.hasRgbChair || state.money < 800;
+
+          btnBuyMonitor.textContent = state.hasSecondMonitor ? "OWNED" : "BUY ($1,200)";
+          btnBuyMonitor.disabled = state.hasSecondMonitor || state.money < 1200;
+
+          btnBuyAutocoder.textContent = state.hasAutoCoder ? "OWNED" : "BUY ($2,000)";
+          btnBuyAutocoder.disabled = state.hasAutoCoder || state.money < 2000;
+
+          btnBuyAutomod.textContent = state.hasAutoMod ? "OWNED" : "BUY ($3,500)";
+          btnBuyAutomod.disabled = state.hasAutoMod || state.money < 3500;
+        }
+      }
+
+      function renderAll() {
+        renderTopBar();
+        renderTaskbar();
+        renderWindowsVisibility();
+        if (isAppOpen("TERMINAL")) renderTerminal();
+        if (isAppOpen("STEAM")) renderSteam();
+        if (isAppOpen("MAIL")) renderMail();
+        if (isAppOpen("BROWSER")) renderBrowser();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // main real-time game loop (dt in seconds)
+      let lastTimestamp = performance.now();
+      let saveAccumulator = 0;
+      let uiThrottleAccumulator = 0;
+
+      function gameLoop(now) {
+        const dt = Math.min((now - lastTimestamp) / 1000, 0.25);
+        lastTimestamp = now;
+
+        if (state.mode === "DESKTOP") {
+          // count unread bug reports
+          let unreadBugCount = 0;
+          for (let m = 0; m < state.mail_inbox.length; m++) {
+            if (state.mail_inbox[m].type === "BUG") unreadBugCount++;
+          }
+
+          // streamer hype countdown
+          const hypeMultiplier = state.streamerHypeRemaining > 0 ? 3.0 : 1.0;
+          if (state.streamerHypeRemaining > 0) {
+            state.streamerHypeRemaining = Math.max(0, state.streamerHypeRemaining - dt);
+            streamerBanner.style.display = "block";
+            streamerBanner.textContent =
+              "LIVE HYPE: " + state.streamerName + " IS STREAMING YOUR GAME! (3X SURGE - " +
+              state.streamerHypeRemaining.toFixed(0) + "s)";
+          } else {
+            streamerBanner.style.display = "none";
+          }
+
+          // server overload countdown
+          if (state.serverCrashActive) {
+            state.serverCrashTimer -= dt;
+            if (state.serverCrashTimer <= 0) {
+              state.serverCrashActive = false;
+              serverCrashModal.style.display = "none";
+              state.games.forEach(function (g) {
+                g.active_players = Math.max(1, g.active_players * 0.65);
+              });
+              playSynthBeep(150, 0.25, "sawtooth");
+              showToast("SERVERS CRASHED! LOST 35% OF ACTIVE PLAYERS!");
+            } else {
+              updateServerCrashDOM();
+            }
+          }
+
+          // update economy, star rating & player metrics across all released games
+          const chairRetentionBonus = state.hasRgbChair ? 1.2 : 0;
+          for (let i = 0; i < state.games.length; i++) {
+            const g = state.games[i];
+            if (typeof g.rating !== "number") g.rating = 4.0;
+
+            // leaving bug reports unread lowers star rating
+            if (unreadBugCount > 0) {
+              g.rating = Math.max(1.0, g.rating - unreadBugCount * 0.015 * dt);
+            }
+
+            // active players fluctuate random(-2, 5) * dt (+ retention & streamer hype)
+            const deltaPlayers = (-2 + Math.random() * 7 + chairRetentionBonus) * hypeMultiplier * dt;
+            g.active_players = Math.max(1, g.active_players + deltaPlayers);
+
+            // if more than 2 unread items in mail_inbox, active players drain faster (-8 * dt, clamped >= 0)
+            if (state.mail_inbox.length > 2) {
+              g.active_players = Math.max(0, g.active_players - 8 * dt);
+            }
+
+            // higher star ratings make total downloads grow much faster on their own
+            const ratingDownloadMult = Math.pow(g.rating / 2.5, 2.2) * hypeMultiplier;
+            g.total_installs += g.active_players * 0.005 * ratingDownloadMult * dt;
+
+            // money increases based on active players
+            state.money += g.active_players * 0.05 * dt;
+          }
+
+          // auto-coder bot passively ticks up active game update progress
+          if (state.hasAutoCoder && state.compilingGameId !== null) {
+            advanceCompileProgress(state.typing_power * 3.2 * dt);
+          }
+
+          // track peak net worth
+          if (state.money > state.peakNetWorth) {
+            state.peakNetWorth = state.money;
+          }
+
+          // mail issue timer: counts up every 25s once player has at least 1 game
+          if (state.games.length >= 1 && state.mail_inbox.length < 5) {
+            state.mailTimer += dt;
+            if (state.mailTimer >= 25) {
+              state.mailTimer = 0;
+              spawnMailIssue();
+            }
+          }
+
+          // random desktop events timer (every ~32 seconds once a game is launched)
+          if (state.games.length >= 1) {
+            state.eventTimer += dt;
+            if (state.eventTimer >= 32) {
+              state.eventTimer = 0;
+              triggerRandomDesktopEvent();
+            }
+          }
+
+          // periodically persist peak net worth
+          saveAccumulator += dt;
+          if (saveAccumulator >= 5) {
+            saveAccumulator = 0;
+            savePersistentData();
+          }
+
+          // keep live numbers crisp without rebuilding interactive buttons every single frame
+          renderTaskbar();
+          renderTopBar();
+
+          uiThrottleAccumulator += dt;
+          if (uiThrottleAccumulator >= 0.25) {
+            uiThrottleAccumulator = 0;
+            if (isAppOpen("STEAM")) renderSteam();
+            if (isAppOpen("BROWSER")) renderBrowser();
+            if (isAppOpen("TERMINAL") && !state.isNamingProject && state.compilingGameId === null) {
+              renderTerminal();
+            }
+          }
+        } else if (state.mode === "MINIGAME") {
+          if (state.minigameType === "TARGET") {
+            // shrink inner ring over 1.3s cycle; relocate if 1.3s passes without a hit
+            state.targetCycleElapsed += dt;
+            if (state.targetCycleElapsed >= 1.3) {
+              relocateGlitchTarget();
+            } else {
+              updateGlitchTargetDOM();
+            }
+          } else if (state.minigameType === "TIMING") {
+            // bounce horizontal marker line back and forth across timing bar
+            const speed = 92; // percent per second
+            state.timingPos += state.timingDir * speed * dt;
+            if (state.timingPos >= 98) {
+              state.timingPos = 98;
+              state.timingDir = -1;
+            } else if (state.timingPos <= 2) {
+              state.timingPos = 2;
+              state.timingDir = 1;
+            }
+            updateTimingBarDOM();
+          } else if (state.minigameType === "GRID") {
+            // jump active glitch node if not clicked within 1.15s
+            state.gridCycleElapsed += dt;
+            if (state.gridCycleElapsed >= 1.15) {
+              relocateGridNode();
+            }
+          }
+        }
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      // initialize ui and start animation loop on load
+      window.addEventListener("load", function () {
+        storyText.textContent = STORY_LINES[0];
+        storyProgress.textContent = "1 / " + STORY_LINES.length;
+        renderTopBar();
+        lastTimestamp = performance.now();
+        requestAnimationFrame(gameLoop);
+      });
+    })();
+  </script>
 </body>
 </html>
