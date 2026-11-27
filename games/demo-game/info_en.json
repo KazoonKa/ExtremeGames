@@ -1,8 +1,8 @@
 {
-  "name": "Demo Game",
-  "description": "Yeah, this is a demo game.",
+  "name": "LazyDev",
+  "description": "Be your dream developer!",
   "creator": "KazoonKa",
-  "version": "0.6.7",
-  "genre": "Demo",
-  "tags": ["3D", "Cars", "Arcade", "Neon"]
+  "version": "1.0.0",
+  "genre": "Casual",
+  "tags": ["2D", "Simple", "Satisfying", "Retro"]
 }
